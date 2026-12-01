@@ -223,6 +223,7 @@ export default function ChatPage() {
     translateDashboard(language, key);
   const [input, setInput] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
+  const [downloadAnswerErrorId, setDownloadAnswerErrorId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -586,16 +587,66 @@ export default function ChatPage() {
                     </div>
                   )}
                   {msg.role === "assistant" && editingId !== msg.id && (
-                    <div className="flex gap-1 mt-2 pt-2 border-t border-white/10">
-                      <button
-                        aria-label={t("copyAnswer")}
-                        onClick={() => navigator.clipboard.writeText(msg.content)}
-                        className="p-1 hover:bg-white/10 rounded"
-                      >
-                        <Copy className="w-4 h-4 text-white/60" />
-                      </button>
-                      <button onClick={() => { setEditingId(msg.id); setEditContent(msg.content); }} className="p-1 hover:bg-white/10 rounded"><Edit3 className="w-4 h-4 text-white/60" /></button>
-                    </div>
+                    <>
+                      <div className="mt-2 flex gap-1 border-t border-white/10 pt-2">
+                        <button
+                          aria-label={t("copyAnswer")}
+                          onClick={() => navigator.clipboard.writeText(msg.content)}
+                          className="rounded p-1 hover:bg-white/10"
+                        >
+                          <Copy className="h-4 w-4 text-white/60" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={t("downloadAnswer")}
+                          title={t("downloadAnswer")}
+                          disabled={!msg.content}
+                          onClick={() => {
+                            try {
+                              const filename =
+                                activeChat.title
+                                  .normalize("NFKD")
+                                  .replace(/[\u0300-\u036f]/g, "")
+                                  .toLowerCase()
+                                  .replace(/[^a-z0-9]+/g, "-")
+                                  .replace(/^-|-$/g, "")
+                                  .slice(0, 60) || "nexdesk-reponse";
+                              const blob = new Blob([msg.content], {
+                                type: "text/markdown;charset=utf-8",
+                              });
+                              const url = URL.createObjectURL(blob);
+                              const link = document.createElement("a");
+                              link.href = url;
+                              link.download = `${filename}.md`;
+                              document.body.append(link);
+                              link.click();
+                              link.remove();
+                              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                              setDownloadAnswerErrorId(null);
+                            } catch {
+                              setDownloadAnswerErrorId(msg.id);
+                            }
+                          }}
+                          className="rounded p-1 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Download className="h-4 w-4 text-white/60" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setEditingId(msg.id);
+                            setEditContent(msg.content);
+                          }}
+                          className="rounded p-1 hover:bg-white/10"
+                        >
+                          <Edit3 className="h-4 w-4 text-white/60" />
+                        </button>
+                      </div>
+                      {downloadAnswerErrorId === msg.id && (
+                        <p role="alert" className="mt-2 text-xs text-red-300">
+                          {t("downloadAnswerError")}
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
                 {msg.role === "user" && (
