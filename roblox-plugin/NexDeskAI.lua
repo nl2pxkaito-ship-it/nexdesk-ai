@@ -263,6 +263,12 @@ local allowedEnums = {
 	SortOrder = true,
 }
 
+local enumAliases = {
+	Material = {
+		CorrugatedMetal = "CorrodedMetal",
+	},
+}
+
 local function decodeProperty(value)
 	if type(value) ~= "table" then
 		return value
@@ -279,7 +285,17 @@ local function decodeProperty(value)
 	elseif value.type == "UDim2" then
 		return UDim2.new(value.xScale, value.xOffset, value.yScale, value.yOffset)
 	elseif value.type == "Enum" and allowedEnums[value.enumType] then
-		return Enum[value.enumType][value.name]
+		local enumName = enumAliases[value.enumType] and enumAliases[value.enumType][value.name] or value.name
+		local success, enumItem = pcall(function()
+			return Enum[value.enumType][enumName]
+		end)
+		if not success or not enumItem then
+			error(("Valeur d’énumération Roblox invalide : %s.%s"):format(
+				tostring(value.enumType),
+				tostring(value.name)
+			))
+		end
+		return enumItem
 	end
 
 	error("Type de propriété non pris en charge.")
