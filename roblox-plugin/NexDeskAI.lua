@@ -346,11 +346,14 @@ createButton.Activated:Connect(function()
 		setStatus("Renseigne l’URL de NexDesk et le jeton créé dans Dashboard > Plugin.", true)
 		return
 	end
-	local isHttpsUrl = baseUrl:match("^https://[%w%.%-]+(:%d+)?$") ~= nil
+	local isHttpsUrl = baseUrl:match("^https://[%w%.%-]+(:%d+)?/?$") ~= nil
 	local isLocalDevelopmentUrl = baseUrl == "http://localhost:3000"
 		or baseUrl == "http://127.0.0.1:3000"
+		or baseUrl:match("^http://192%.168%.%d+%.%d+:3000/?$") ~= nil
+		or baseUrl:match("^http://10%.%d+%.%d+%.%d+:3000/?$") ~= nil
+		or baseUrl:match("^http://172%.16%-31%.%d+%.%d+:3000/?$") ~= nil
 	if not isHttpsUrl and not isLocalDevelopmentUrl then
-		setStatus("Utilise une URL HTTPS pour NexDesk, ou localhost:3000 en développement.", true)
+		setStatus("Utilise une URL HTTPS pour NexDesk, ou http://localhost:3000 en développement.", true)
 		return
 	end
 	if not allowedServices[targetServiceName] then
@@ -388,7 +391,17 @@ createButton.Activated:Connect(function()
 	createButton.Text = "Créer dans Roblox Studio"
 
 	if not requestOk then
-		setStatus("Connexion à NexDesk impossible : " .. tostring(responseOrError), true)
+		local errorText = tostring(responseOrError)
+		if errorText:match("ConnectFail") or errorText:match("HttpFromRoblox") then
+			setStatus(
+				"Connexion impossible. Vérifie que NexDesk tourne sur " .. baseUrl
+					.. ", que les requêtes HTTP sont autorisées dans Studio "
+					.. "(Game Settings > Security), puis autorise l’accès réseau.",
+				true
+			)
+		else
+			setStatus("Connexion à NexDesk impossible : " .. errorText, true)
+		end
 		return
 	end
 
