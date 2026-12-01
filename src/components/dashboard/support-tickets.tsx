@@ -5,10 +5,7 @@ import { LifeBuoy, MessageSquare, Send, Ticket, Trash2, UserRound } from "lucide
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
-import {
-  translateDashboard,
-  type DashboardLanguage,
-} from "@/lib/dashboard-translations";
+import { translateDashboard } from "@/lib/dashboard-translations";
 import { cn } from "@/lib/utils";
 
 type TicketStatus = "OPEN" | "IN_PROGRESS" | "CLOSED";
@@ -32,14 +29,6 @@ interface SupportTicket {
   user: { id: string; name: string | null; email: string | null };
   messages: TicketMessage[];
 }
-
-const languageNames: Record<DashboardLanguage, string> = {
-  en: "English",
-  fr: "français",
-  es: "español",
-  de: "Deutsch",
-  ar: "العربية",
-};
 
 export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
   const { language } = useDashboardLanguage();
@@ -96,16 +85,71 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
 
   const selectedTicket = tickets.find((ticket) => ticket.id === selectedId) ?? null;
 
+  async function translateTicketDraft(
+    draftSubject: string,
+    draftMessage: string
+  ) {
+    const response = await fetch("/api/support/tickets/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subject: draftSubject,
+        message: draftMessage,
+        language,
+      }),
+    });
+    let data: { subject?: unknown; message?: unknown; error?: unknown };
+    try {
+      data = (await response.json()) as {
+        subject?: unknown;
+        message?: unknown;
+        error?: unknown;
+      };
+    } catch {
+      throw new Error(t("ticketTranslationFailed"));
+    }
+
+    if (
+      !response.ok ||
+      typeof data.subject !== "string" ||
+      typeof data.message !== "string"
+    ) {
+      throw new Error(
+        typeof data.error === "string" ? data.error : t("ticketTranslationFailed")
+      );
+    }
+
+    return { subject: data.subject, message: data.message };
+  }
+
   async function createTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setWorking(true);
     setError(null);
     setTranslationError(null);
     try {
+      setTranslating(true);
+      let translated: { subject: string; message: string };
+      try {
+        translated = await translateTicketDraft(subject, newMessage);
+      } catch (caught) {
+        setTranslationError(
+          caught instanceof Error ? caught.message : t("ticketTranslationFailed")
+        );
+        return;
+      }
+
+      setTranslating(false);
+      setSubject(translated.subject);
+      setNewMessage(translated.message);
       const response = await fetch("/api/support/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, message: newMessage, priority }),
+        body: JSON.stringify({
+          subject: translated.subject,
+          message: translated.message,
+          priority,
+        }),
       });
       if (!response.ok) throw new Error(t("supportCreateError"));
       const data = (await response.json()) as { ticket: { id: string } };
@@ -118,51 +162,8 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t("supportCreateError"));
     } finally {
-      setWorking(false);
-    }
-  }
-
-  async function translateDraft() {
-    if (
-      working ||
-      translating ||
-      subject.trim().length < 5 ||
-      newMessage.trim().length < 10
-    ) {
-      return;
-    }
-
-    setTranslating(true);
-    setTranslationError(null);
-    try {
-      const response = await fetch("/api/support/tickets/translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, message: newMessage, language }),
-      });
-      const data = (await response.json()) as {
-        subject?: unknown;
-        message?: unknown;
-        error?: unknown;
-      };
-      if (
-        !response.ok ||
-        typeof data.subject !== "string" ||
-        typeof data.message !== "string"
-      ) {
-        throw new Error(
-          typeof data.error === "string" ? data.error : t("ticketTranslationFailed")
-        );
-      }
-
-      setSubject(data.subject);
-      setNewMessage(data.message);
-    } catch (caught) {
-      setTranslationError(
-        caught instanceof Error ? caught.message : t("ticketTranslationFailed")
-      );
-    } finally {
       setTranslating(false);
+      setWorking(false);
     }
   }
 
@@ -305,22 +306,6 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
                 <option value="URGENT">{priorityLabels.URGENT}</option>
               </select>
             </label>
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              disabled={
-                working ||
-                translating ||
-                subject.trim().length < 5 ||
-                newMessage.trim().length < 10
-              }
-              onClick={() => void translateDraft()}
-            >
-              {translating
-                ? t("translatingTicket")
-                : `${t("translateTicket")} ${languageNames[language]}`}
-            </Button>
             <p className="text-xs text-white/45">{t("ticketTranslationNotice")}</p>
             {translationError && (
               <p role="alert" className="text-sm text-red-300">
@@ -329,7 +314,7 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
             )}
             <Button type="submit" className="w-full" disabled={working || translating}>
               <Send className="mr-2 h-4 w-4" />
-              {t("submitSupportTicket")}
+              {translating ? t("translatingTicket") : t("submitSupportTicket")}
             </Button>
           </form>
 

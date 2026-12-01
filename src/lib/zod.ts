@@ -89,8 +89,8 @@ export const supportTicketTranslationRequestSchema = supportTicketSchema.extend(
 }).strict();
 
 export const supportTicketTranslationResponseSchema = z.object({
-  subject: z.string().trim().min(1).max(120),
-  message: z.string().trim().min(1).max(5000),
+  subject: z.string().trim().min(5).max(120),
+  message: z.string().trim().min(10).max(5000),
 }).strict();
 
 export const supportTicketMessageSchema = z.object({
