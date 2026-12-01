@@ -1,9 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { Download, ImagePlus, LockKeyhole, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
@@ -224,9 +222,7 @@ export default function ImageGeneratorPage() {
       </section>
 
       {imageUrl && (
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
+        <section
           className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6"
         >
           <div className="flex items-center justify-between gap-3">
@@ -238,15 +234,12 @@ export default function ImageGeneratorPage() {
               </a>
             </Button>
           </div>
-          <Image
+          <img
             src={imageUrl}
             alt={prompt}
-            width={1024}
-            height={1024}
-            unoptimized
             className="mx-auto h-auto max-h-[70vh] w-auto max-w-full rounded-xl object-contain"
           />
-        </motion.section>
+        </section>
       )}
     </div>
   );
