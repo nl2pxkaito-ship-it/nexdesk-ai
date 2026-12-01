@@ -21,6 +21,7 @@ export function DashboardLanguageProvider({
 
   useEffect(() => {
     document.documentElement.lang = language;
+    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   }, [language]);
 
   const value = useMemo(() => ({ language, setLanguage }), [language]);

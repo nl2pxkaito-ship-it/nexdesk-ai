@@ -206,6 +206,7 @@ export default function SettingsPage() {
                 <option value="fr">Français</option>
                 <option value="es">Español</option>
                 <option value="de">Deutsch</option>
+                <option value="ar">العربية</option>
               </select>
             </SettingCard>
 

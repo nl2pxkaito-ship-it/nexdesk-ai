@@ -4,6 +4,11 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LifeBuoy, MessageSquare, Send, Ticket, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
+import {
+  translateDashboard,
+  type DashboardLanguage,
+} from "@/lib/dashboard-translations";
 import { cn } from "@/lib/utils";
 
 type TicketStatus = "OPEN" | "IN_PROGRESS" | "CLOSED";
@@ -26,13 +31,26 @@ interface SupportTicket {
   messages: TicketMessage[];
 }
 
-const statusLabels: Record<TicketStatus, string> = {
-  OPEN: "Ouvert",
-  IN_PROGRESS: "En cours",
-  CLOSED: "Fermé",
+const languageNames: Record<DashboardLanguage, string> = {
+  en: "English",
+  fr: "français",
+  es: "español",
+  de: "Deutsch",
+  ar: "العربية",
 };
 
 export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
+  const { language } = useDashboardLanguage();
+  const t = useCallback(
+    (key: Parameters<typeof translateDashboard>[1]) =>
+      translateDashboard(language, key),
+    [language]
+  );
+  const statusLabels: Record<TicketStatus, string> = {
+    OPEN: t("ticketStatusOpen"),
+    IN_PROGRESS: t("ticketStatusInProgress"),
+    CLOSED: t("ticketStatusClosed"),
+  };
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [subject, setSubject] = useState("");
@@ -41,13 +59,15 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [translationError, setTranslationError] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
 
   const loadTickets = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const response = await fetch("/api/support/tickets", { cache: "no-store" });
-      if (!response.ok) throw new Error("Impossible de charger les tickets.");
+      if (!response.ok) throw new Error(t("supportLoadError"));
       const data = (await response.json()) as { tickets: SupportTicket[] };
       setTickets(data.tickets);
       setSelectedId((current) =>
@@ -56,11 +76,11 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
           : (data.tickets[0]?.id ?? null)
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Une erreur est survenue.");
+      setError(caught instanceof Error ? caught.message : t("supportLoadError"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadTickets();
@@ -72,13 +92,14 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
     event.preventDefault();
     setWorking(true);
     setError(null);
+    setTranslationError(null);
     try {
       const response = await fetch("/api/support/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subject, message: newMessage }),
       });
-      if (!response.ok) throw new Error("Impossible de créer le ticket.");
+      if (!response.ok) throw new Error(t("supportCreateError"));
       const data = (await response.json()) as { ticket: { id: string } };
       setSubject("");
       setNewMessage("");
@@ -86,9 +107,53 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
       await loadTickets();
       setSelectedId(data.ticket.id);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Une erreur est survenue.");
+      setError(caught instanceof Error ? caught.message : t("supportCreateError"));
     } finally {
       setWorking(false);
+    }
+  }
+
+  async function translateDraft() {
+    if (
+      working ||
+      translating ||
+      subject.trim().length < 5 ||
+      newMessage.trim().length < 10
+    ) {
+      return;
+    }
+
+    setTranslating(true);
+    setTranslationError(null);
+    try {
+      const response = await fetch("/api/support/tickets/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subject, message: newMessage, language }),
+      });
+      const data = (await response.json()) as {
+        subject?: unknown;
+        message?: unknown;
+        error?: unknown;
+      };
+      if (
+        !response.ok ||
+        typeof data.subject !== "string" ||
+        typeof data.message !== "string"
+      ) {
+        throw new Error(
+          typeof data.error === "string" ? data.error : t("ticketTranslationFailed")
+        );
+      }
+
+      setSubject(data.subject);
+      setNewMessage(data.message);
+    } catch (caught) {
+      setTranslationError(
+        caught instanceof Error ? caught.message : t("ticketTranslationFailed")
+      );
+    } finally {
+      setTranslating(false);
     }
   }
 
@@ -107,11 +172,11 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
           body: JSON.stringify({ content: reply }),
         }
       );
-      if (!response.ok) throw new Error("Impossible d’envoyer la réponse.");
+      if (!response.ok) throw new Error(t("supportReplyError"));
       setReply("");
       await loadTickets();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Une erreur est survenue.");
+      setError(caught instanceof Error ? caught.message : t("supportReplyError"));
     } finally {
       setWorking(false);
     }
@@ -128,11 +193,11 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      if (!response.ok) throw new Error("Impossible de modifier le statut.");
+      if (!response.ok) throw new Error(t("supportStatusError"));
       await loadTickets();
       setSelectedId(selectedTicket.id);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Une erreur est survenue.");
+      setError(caught instanceof Error ? caught.message : t("supportStatusError"));
     } finally {
       setWorking(false);
     }
@@ -143,7 +208,7 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
       <div>
         <h1 className="flex items-center gap-3 text-3xl font-bold">
           <LifeBuoy className="h-7 w-7 text-red-400" />
-          Support
+          {t("support")}
           {isAdmin && (
             <span className="rounded-full bg-red-500/15 px-2.5 py-1 text-xs font-semibold text-red-300">
               ADMIN
@@ -152,8 +217,8 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
         </h1>
         <p className="mt-2 text-white/60">
           {isAdmin
-            ? "Consulte les demandes et réponds aux utilisateurs."
-            : "Crée une demande et suis les réponses de l’équipe."}
+            ? t("supportAdminDescription")
+            : t("supportUserDescription")}
         </p>
       </div>
 
@@ -169,40 +234,68 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
             onSubmit={createTicket}
             className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4"
           >
-            <h2 className="font-semibold">Nouvelle demande</h2>
+            <h2 className="font-semibold">{t("newSupportTicket")}</h2>
             <Input
               value={subject}
-              onChange={(event) => setSubject(event.target.value)}
-              placeholder="Sujet"
+              onChange={(event) => {
+                setSubject(event.target.value);
+                setTranslationError(null);
+              }}
+              placeholder={t("ticketSubject")}
               minLength={5}
               maxLength={120}
               required
             />
             <textarea
               value={newMessage}
-              onChange={(event) => setNewMessage(event.target.value)}
-              placeholder="Décris ton problème ou ta question..."
+              onChange={(event) => {
+                setNewMessage(event.target.value);
+                setTranslationError(null);
+              }}
+              placeholder={t("ticketMessagePlaceholder")}
               minLength={10}
               maxLength={5000}
               required
               rows={4}
               className="w-full resize-y rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-sm text-white placeholder:text-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
             />
-            <Button type="submit" className="w-full" disabled={working}>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={
+                working ||
+                translating ||
+                subject.trim().length < 5 ||
+                newMessage.trim().length < 10
+              }
+              onClick={() => void translateDraft()}
+            >
+              {translating
+                ? t("translatingTicket")
+                : `${t("translateTicket")} ${languageNames[language]}`}
+            </Button>
+            <p className="text-xs text-white/45">{t("ticketTranslationNotice")}</p>
+            {translationError && (
+              <p role="alert" className="text-sm text-red-300">
+                {translationError}
+              </p>
+            )}
+            <Button type="submit" className="w-full" disabled={working || translating}>
               <Send className="mr-2 h-4 w-4" />
-              Envoyer la demande
+              {t("submitSupportTicket")}
             </Button>
           </form>
 
           <div className="rounded-xl border border-white/10 bg-white/5 p-3">
             <h2 className="flex items-center gap-2 px-2 py-2 font-semibold">
               <Ticket className="h-4 w-4 text-red-400" />
-              {isAdmin ? "Tous les tickets" : "Mes demandes"}
+              {isAdmin ? t("allSupportTickets") : t("mySupportRequests")}
             </h2>
             {loading ? (
-              <p className="px-2 py-4 text-sm text-white/50">Chargement...</p>
+              <p className="px-2 py-4 text-sm text-white/50">{t("loadingSupportTickets")}</p>
             ) : tickets.length === 0 ? (
-              <p className="px-2 py-4 text-sm text-white/50">Aucun ticket pour le moment.</p>
+              <p className="px-2 py-4 text-sm text-white/50">{t("noSupportTickets")}</p>
             ) : (
               <div className="space-y-1">
                 {tickets.map((ticket) => (
@@ -219,7 +312,7 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
                   >
                     <span className="block truncate text-sm font-medium">{ticket.subject}</span>
                     <span className="mt-1 flex items-center justify-between gap-2 text-xs text-white/50">
-                      {isAdmin ? ticket.user.email ?? ticket.user.name ?? "Utilisateur" : statusLabels[ticket.status]}
+                      {isAdmin ? ticket.user.email ?? ticket.user.name ?? t("supportUser") : statusLabels[ticket.status]}
                       {isAdmin && <span>{statusLabels[ticket.status]}</span>}
                     </span>
                   </button>
@@ -237,13 +330,13 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
                   <h2 className="font-semibold">{selectedTicket.subject}</h2>
                   {isAdmin && (
                     <p className="mt-1 text-xs text-white/50">
-                      {selectedTicket.user.name ?? "Utilisateur"} · {selectedTicket.user.email ?? "E-mail indisponible"}
+                      {selectedTicket.user.name ?? t("supportUser")} · {selectedTicket.user.email ?? t("supportEmailUnavailable")}
                     </p>
                   )}
                 </div>
                 {isAdmin ? (
                   <select
-                    aria-label="Statut du ticket"
+                    aria-label={t("ticketStatusLabel")}
                     value={selectedTicket.status}
                     onChange={(event) => void updateStatus(event.target.value as TicketStatus)}
                     disabled={working}
@@ -265,15 +358,15 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
                   <article key={message.id} className="rounded-lg border border-white/10 bg-black/30 p-4">
                     <div className="mb-2 flex items-center gap-2 text-xs text-white/50">
                       <UserRound className="h-3.5 w-3.5" />
-                      <span>{message.isStaff ? "Support" : message.sender.name ?? "Utilisateur"}</span>
+                      <span>{message.isStaff ? t("supportStaff") : message.sender.name ?? t("supportUser")}</span>
                       {message.isStaff && (
                         <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-medium text-red-300">
-                          Admin
+                          {t("supportAdminRole")}
                         </span>
                       )}
                       <span>·</span>
                       <time dateTime={message.createdAt}>
-                        {new Date(message.createdAt).toLocaleString("fr-FR")}
+                        {new Date(message.createdAt).toLocaleString(language)}
                       </time>
                     </div>
                     <p className="whitespace-pre-wrap text-sm text-white/85">{message.content}</p>
@@ -283,20 +376,20 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
 
               {selectedTicket.status === "CLOSED" ? (
                 <p className="border-t border-white/10 p-4 text-sm text-white/50">
-                  Ce ticket est fermé. Un administrateur peut le rouvrir.
+                  {t("closedTicketNotice")}
                 </p>
               ) : (
                 <form onSubmit={sendReply} className="flex gap-2 border-t border-white/10 p-4">
                   <textarea
                     value={reply}
                     onChange={(event) => setReply(event.target.value)}
-                    placeholder="Écrire une réponse..."
+                    placeholder={t("writeSupportReply")}
                     maxLength={5000}
                     required
                     rows={2}
                     className="min-w-0 flex-1 resize-y rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-sm text-white placeholder:text-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                   />
-                  <Button type="submit" size="icon" aria-label="Envoyer la réponse" disabled={working}>
+                  <Button type="submit" size="icon" aria-label={t("sendSupportReply")} disabled={working}>
                     <MessageSquare className="h-4 w-4" />
                   </Button>
                 </form>
@@ -304,7 +397,7 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
             </>
           ) : (
             <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-white/50">
-              {loading ? "Chargement des tickets..." : "Sélectionne un ticket ou crée une demande."}
+              {loading ? t("loadingSupportTickets") : t("selectOrCreateSupportTicket")}
             </div>
           )}
         </section>

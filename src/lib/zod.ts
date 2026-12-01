@@ -83,6 +83,15 @@ export const supportTicketSchema = z.object({
   message: z.string().trim().min(10).max(5000),
 });
 
+export const supportTicketTranslationRequestSchema = supportTicketSchema.extend({
+  language: z.enum(["en", "fr", "es", "de", "ar"]),
+}).strict();
+
+export const supportTicketTranslationResponseSchema = z.object({
+  subject: z.string().trim().min(1).max(120),
+  message: z.string().trim().min(1).max(5000),
+}).strict();
+
 export const supportTicketMessageSchema = z.object({
   content: z.string().trim().min(1).max(5000),
 });
@@ -92,7 +101,7 @@ export const supportTicketStatusSchema = z.object({
 });
 
 export const userSettingsSchema = z.object({
-  language: z.enum(["en", "fr", "es", "de"]),
+  language: z.enum(["en", "fr", "es", "de", "ar"]),
   theme: z.enum(["dark", "light"]),
   emailNotif: z.boolean(),
   pushNotif: z.boolean(),
