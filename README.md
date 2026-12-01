@@ -9,9 +9,9 @@ The ultimate AI workspace for developers, creators, and teams.
 
 ##  Features
 
-- 🤖 **AI Chat** — Gemini-powered coding help with Markdown and code highlighting
-- 🎨 **Image Generator** — Create logos, banners, UI designs, and more
-- 💻 **Lua Generator** — Specialized AI for Roblox Studio scripts
+- 🤖 **AI Chat** — Gemini-powered coding help with complete code, explanations, and copyable code blocks
+- 💻 **Multi-language coding** — Generate projects in Lua, Python, JavaScript, HTML, C++, and more
+- 🔒 **AI modes** — NexDeskAI Safe for everyone; a more direct NexDeskAI Uncensored mode for Premium, with safety protections in both
 -  **Dashboard** — Beautiful analytics and workspace management
 - 🔐 **Authentication** — Google, GitHub, Discord, and email
 -  **Dark Mode** — Stunning glassmorphism design

@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 
 const notifications = [
   { id: "1", title: "Welcome to NexDesk AI!", desc: "Get started with your first AI chat", time: "Just now", unread: true },
-  { id: "2", title: "New feature available", desc: "Try our improved Lua generator", time: "2 hours ago", unread: true },
-  { id: "3", title: "Your image is ready", desc: "Gaming logo generated successfully", time: "5 hours ago", unread: false },
-  { id: "4", title: "Weekly summary", desc: "You generated 45 images this week", time: "1 day ago", unread: false },
+  { id: "2", title: "New feature available", desc: "Generate complete code in more programming languages", time: "2 hours ago", unread: true },
+  { id: "3", title: "Code is ready", desc: "Your AI Chat response is ready to copy and use", time: "5 hours ago", unread: false },
+  { id: "4", title: "Weekly summary", desc: "Review your recent AI coding conversations", time: "1 day ago", unread: false },
 ];
 
 export default function NotificationsPage() {

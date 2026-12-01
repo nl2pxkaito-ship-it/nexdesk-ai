@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  LayoutDashboard, MessageSquare, ImageIcon, Code2, History,
+  LayoutDashboard, MessageSquare, History,
   Image as ImageIcon2, LayoutTemplate, Settings, User, FolderOpen,
   Bell, LifeBuoy, LogOut, Puzzle, Zap, Crown
 } from "lucide-react";
@@ -14,8 +14,6 @@ import { Logo } from "@/components/ui/logo";
 const mainLinks = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "AI Chat", href: "/dashboard/chat", icon: MessageSquare },
-  { label: "Image Generator", href: "/dashboard/image-gen", icon: ImageIcon },
-  { label: "Lua Generator", href: "/dashboard/lua-gen", icon: Code2 },
   { label: "Workspace", href: "/dashboard/workspace", icon: FolderOpen },
   { label: "History", href: "/dashboard/history", icon: History },
   { label: "Gallery", href: "/dashboard/gallery", icon: ImageIcon2 },

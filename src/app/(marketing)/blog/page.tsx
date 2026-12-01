@@ -4,8 +4,8 @@ import Link from "next/link";
 
 const posts = [
   { title: "Introducing NexDesk AI 2.0", category: "Announcement", date: "Jun 25, 2026", excerpt: "We're excited to announce the biggest update to NexDesk AI yet, with new features and improvements." },
-  { title: "How to Build a Roblox Tycoon with AI", category: "Tutorial", date: "Jun 20, 2026", excerpt: "Learn how to use our Lua generator to create a complete tycoon game in minutes." },
-  { title: "The Future of AI Image Generation", category: "Insights", date: "Jun 15, 2026", excerpt: "Exploring the latest advances in AI image generation and what they mean for creators." },
+  { title: "Build a Roblox Tycoon with NexDesk AI", category: "Tutorial", date: "Jun 20, 2026", excerpt: "Plan a Roblox game system and generate complete Lua files with explanations in AI Chat." },
+  { title: "Create a Python Project with AI Chat", category: "Developer Guide", date: "Jun 15, 2026", excerpt: "Turn a project idea into complete Python files, setup steps, and code you can copy." },
   { title: "10 Tips for Better AI Prompts", category: "Guide", date: "Jun 10, 2026", excerpt: "Master the art of prompt engineering to get better results from AI models." },
   { title: "NexDesk vs Traditional Tools", category: "Comparison", date: "Jun 5, 2026", excerpt: "Why teams are switching from multiple tools to a single AI workspace." },
   { title: "Security Best Practices", category: "Security", date: "Jun 1, 2026", excerpt: "How we protect your data and what you can do to keep your account secure." },

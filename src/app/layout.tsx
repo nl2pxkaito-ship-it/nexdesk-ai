@@ -10,8 +10,8 @@ export const metadata: Metadata = {
     template: "%s | NexDesk AI",
   },
   description:
-    "NexDesk AI is the all-in-one AI workspace for developers, creators, and teams. Chat, generate images, write Lua scripts, and more.",
-  keywords: ["AI", "ChatGPT", "Image Generator", "Roblox", "Lua", "Workspace", "SaaS"],
+    "NexDesk AI helps developers create complete projects, copy code, and get clear setup instructions across programming languages.",
+  keywords: ["AI", "coding assistant", "code generation", "Roblox", "Lua", "Python", "JavaScript", "C++"],
   authors: [{ name: "NexDesk Team" }],
   creator: "NexDesk AI",
   openGraph: {
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://nexdesk.ai",
     title: "NexDesk AI — The Ultimate AI Workspace",
-    description: "Chat, generate images, write Lua scripts, and more.",
+    description: "Generate complete code, copy files, and get setup instructions with NexDesk AI.",
     siteName: "NexDesk AI",
   },
   twitter: {

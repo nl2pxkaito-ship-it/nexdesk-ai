@@ -1,11 +1,11 @@
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/marketing/footer";
-import { Book, Code, Image, MessageSquare, Settings } from "lucide-react";
+import { Book, Code, MessageSquare, Settings, Shield } from "lucide-react";
 
 const sections = [
-  { icon: MessageSquare, title: "AI Chat", desc: "Learn how to use the AI chat interface, manage conversations, and get the most out of your AI assistant." },
-  { icon: Image, title: "Image Generator", desc: "Discover all the image categories, prompt tips, and how to generate stunning visuals." },
-  { icon: Code, title: "Lua Generator", desc: "Master Roblox Lua script generation, optimization, and debugging with AI assistance." },
+  { icon: MessageSquare, title: "AI Chat & complete code", desc: "Ask for full projects in Lua, Python, JavaScript, HTML, C++, and more. Copy code blocks and get file placement and setup instructions." },
+  { icon: Shield, title: "Safe & Premium modes", desc: "Use NexDeskAI Safe or unlock more direct responses with NexDeskAI Uncensored on Premium. Safety protections apply in both modes." },
+  { icon: Code, title: "Code languages", desc: "Request complete implementations, explanations, dependencies, and instructions for running your project." },
   { icon: Settings, title: "Settings & Profile", desc: "Customize your workspace, manage notifications, and configure your account." },
   { icon: Book, title: "API Reference", desc: "Integrate NexDesk AI into your own applications with our REST API." },
 ];

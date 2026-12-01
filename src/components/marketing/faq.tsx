@@ -4,11 +4,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 
 const faqs = [
-  { q: "What is NexDesk AI?", a: "NexDesk AI is an all-in-one AI workspace that combines chat, image generation, and specialized code generation (including Roblox Lua) in a beautiful, unified interface." },
-  { q: "Is there a free plan?", a: "Yes! Our free plan includes 100 messages per day and 10 image generations. No credit card required to get started." },
-  { q: "What AI models do you use?", a: "We use state-of-the-art models from OpenAI, Anthropic, and Stability AI, with continuous updates to provide the best results." },
+  { q: "What is NexDesk AI?", a: "NexDesk AI is a coding assistant that can generate complete projects, explain the code, identify file locations, and format code for copying." },
+  { q: "Can it create complete systems in different languages?", a: "Yes. Ask for Lua, Python, JavaScript, HTML, C++, or another language. For multi-file projects, the assistant can label each file and explain setup and use." },
+  { q: "What AI modes are available?", a: "NexDeskAI Safe is available to everyone. Premium users can choose NexDeskAI Uncensored for more direct answers; both modes keep protections against cheats, exploits, malware, and credential theft." },
   { q: "Can I use NexDesk for commercial projects?", a: "Absolutely. All content generated on Pro and Enterprise plans is yours to use commercially without restrictions." },
-  { q: "How does the Lua generator work?", a: "Our specialized AI understands Roblox Studio APIs and can generate, optimize, debug, and explain Lua scripts for any use case." },
   { q: "Is my data secure?", a: "Yes. We use enterprise-grade encryption, NextAuth for authentication, and never train our models on your private data." },
 ];
 

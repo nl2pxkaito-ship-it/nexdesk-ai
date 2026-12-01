@@ -22,13 +22,14 @@ export const chatMessageSchema = z.object({
 });
 
 export const aiChatRequestSchema = z.object({
+  mode: z.enum(["safe", "uncensored"]).default("safe"),
   messages: z.array(
     z.object({
       role: z.enum(["user", "assistant"]),
       content: z.string().trim().min(1).max(4000),
     }).strict()
   ).min(1).max(20),
-}).superRefine(({ messages }, context) => {
+}).strict().superRefine(({ messages }, context) => {
   if (messages[messages.length - 1]?.role !== "user") {
     context.addIssue({
       code: z.ZodIssueCode.custom,

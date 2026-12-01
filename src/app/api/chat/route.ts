@@ -9,6 +9,13 @@ const systemInstruction = `You are NexDesk AI, a helpful coding assistant. Answe
 
 Help with legitimate development, including Roblox experiences the user owns or is authorized to build. Do not provide cheats, exploit scripts, unauthorized game manipulation, backdoors, credential theft, malware, or instructions to evade security controls. If asked for those, briefly refuse that part and offer a safe alternative. Never claim code was run or tested unless it actually was.`;
 
+const codingInstructions = `For coding requests, provide a complete, runnable implementation in the requested language rather than a sketch. Do not omit sections with ellipses or placeholders. For multi-file projects, give each exact file path and its full contents in a separate Markdown code block, then explain where to put the files, required dependencies, and how to run or use them. State assumptions and ask a concise clarifying question only when essential details are missing. Never claim code was run or tested unless it actually was.`;
+const safetyInstructions = `Help only with legitimate development, including Roblox experiences the user owns or is authorized to build. Do not provide cheats, exploit scripts, unauthorized game manipulation, backdoors, credential theft, malware, or instructions to evade security controls. If asked for those, briefly refuse that part and offer a safe alternative.`;
+const systemInstructions = {
+  safe: `${systemInstruction} ${codingInstructions}`,
+  uncensored: `You are NexDesk AI Uncensored, a direct coding assistant. Be candid and avoid unnecessary disclaimers, but do not claim capabilities you do not have. Answer in the same language as the user's latest message. ${codingInstructions} ${safetyInstructions}`,
+} as const;
+
 type GeminiChatResponse = {
   candidates?: Array<{
     content?: { parts?: Array<{ text?: string }> };
@@ -23,14 +30,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: "Le serveur n’a pas configuré GEMINI_API_KEY." },
-      { status: 503 }
-    );
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -43,12 +42,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Le message ou l’historique est invalide." }, { status: 400 });
   }
 
+  const { mode, messages: requestMessages } = parsed.data;
+  if (mode === "uncensored" && !user.isPremium) {
+    return NextResponse.json(
+      { error: "Le mode NexDeskAI Uncensored est réservé aux comptes Premium." },
+      { status: 403 }
+    );
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "Le serveur n’a pas configuré GEMINI_API_KEY." },
+      { status: 503 }
+    );
+  }
+
   const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
   if (!/^[A-Za-z0-9._-]+$/.test(model)) {
     return NextResponse.json({ error: "Configuration GEMINI_MODEL invalide." }, { status: 500 });
   }
 
-  const messages = parsed.data.messages.slice(-12);
+  const messages = requestMessages.slice(-12);
   while (messages[0]?.role === "assistant") messages.shift();
 
   let providerResponse: Response;
@@ -62,14 +77,14 @@ export async function POST(request: NextRequest) {
           "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemInstruction }] },
+          systemInstruction: { parts: [{ text: systemInstructions[mode] }] },
           contents: messages.map((message) => ({
             role: message.role === "assistant" ? "model" : "user",
             parts: [{ text: message.content }],
           })),
           generationConfig: {
             temperature: 0.4,
-            maxOutputTokens: 4096,
+            maxOutputTokens: 12000,
           },
         }),
         signal: AbortSignal.timeout(55_000),

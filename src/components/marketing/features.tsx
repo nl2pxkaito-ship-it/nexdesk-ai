@@ -1,11 +1,11 @@
 "use client";
 import { motion } from "framer-motion";
-import { MessageSquare, Image, Code2, Zap, Shield, Globe } from "lucide-react";
+import { MessageSquare, Code2, Zap, Shield, Globe, Crown } from "lucide-react";
 
 const features = [
-  { icon: MessageSquare, title: "AI Chat", desc: "ChatGPT-like interface with streaming, markdown, code highlighting, and conversation history." },
-  { icon: Image, title: "Image Generator", desc: "Create logos, banners, UI designs, thumbnails, avatars and more with a single prompt." },
-  { icon: Code2, title: "Lua Generator", desc: "Generate, optimize and debug Roblox Lua scripts with specialized AI assistance." },
+  { icon: MessageSquare, title: "AI Chat", desc: "Generate complete code in Lua, Python, JavaScript, HTML, C++, and more, with explanations and copyable code blocks." },
+  { icon: Code2, title: "Complete projects", desc: "Get full file contents, filenames, dependencies, and clear instructions for where to put and how to run your code." },
+  { icon: Crown, title: "Premium AI modes", desc: "Choose NexDeskAI Safe or unlock more direct responses with NexDeskAI Uncensored. Safety protections remain active." },
   { icon: Zap, title: "Lightning Fast", desc: "Built on Next.js 15 with edge caching and streaming for instant responses." },
   { icon: Shield, title: "Secure by Design", desc: "Enterprise-grade security with NextAuth, JWT, and encrypted data storage." },
   { icon: Globe, title: "Works Everywhere", desc: "Fully responsive design that works perfectly on desktop, tablet, and mobile." },
@@ -29,7 +29,7 @@ export function FeaturesSection() {
             <span className="text-gradient">build faster</span>
           </h2>
           <p className="text-white/60 max-w-2xl mx-auto">
-            A complete AI workspace with all the tools you need to create, code, and collaborate.
+            A coding assistant for complete projects, clear explanations, and code you can copy and use.
           </p>
         </motion.div>
 

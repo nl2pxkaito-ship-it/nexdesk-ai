@@ -6,6 +6,7 @@ import { SUPPORT_EMAIL } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/current-user";
 
 const benefits = [
+  "Mode NexDeskAI Uncensored pour des réponses plus directes, avec protections de sécurité maintenues.",
   "Plugin NexDesk pour Roblox Studio : crée des objets, des interfaces et des scripts à relire.",
   "Génération assistée de contenu pour les projets Roblox que tu es autorisé à modifier.",
   "Accès Premium à vie après vérification des six paiements.",
