@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
 import { translateDashboard } from "@/lib/dashboard-translations";
+import { buildChatContext } from "@/lib/chat-history";
+import { MAX_CHAT_USER_MESSAGE_CHARS } from "@/lib/chat-limits";
 
 function getTextContent(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -74,6 +76,7 @@ export default function ChatPage() {
   const t = (key: Parameters<typeof translateDashboard>[1]) =>
     translateDashboard(language, key);
   const [input, setInput] = useState("");
+  const [sendError, setSendError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -142,8 +145,14 @@ export default function ChatPage() {
   const handleSend = async () => {
     const prompt = input.trim();
     if (!prompt || isStreaming) return;
+    if (prompt.length > MAX_CHAT_USER_MESSAGE_CHARS) {
+      setSendError(t("chatPromptTooLong"));
+      return;
+    }
 
     const previousMessages = activeChat?.messages ?? [];
+    const messages = buildChatContext(previousMessages, prompt);
+    setSendError(null);
     let chatId = activeChatId;
     if (!chatId) {
       chatId = createChat();
@@ -163,12 +172,7 @@ export default function ChatPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode,
-          messages: [
-            ...previousMessages
-              .filter((message) => message.content.trim())
-              .map(({ role, content }) => ({ role, content })),
-            { role: "user", content: prompt },
-          ].slice(-20),
+          messages,
         }),
       });
       const data = (await response.json()) as { reply?: unknown; error?: unknown };
@@ -423,10 +427,19 @@ export default function ChatPage() {
             )}
           </div>
 
+          {sendError && (
+            <p role="alert" className="mb-2 text-sm text-red-300">
+              {sendError}
+            </p>
+          )}
           <div className="flex gap-2">
             <Input
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              maxLength={MAX_CHAT_USER_MESSAGE_CHARS}
+              onChange={(e) => {
+                setInput(e.target.value);
+                setSendError(null);
+              }}
               onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
               placeholder={t("chatInputPlaceholder")}
               className="flex-1"

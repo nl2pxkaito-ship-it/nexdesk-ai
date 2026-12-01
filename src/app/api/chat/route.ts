@@ -39,7 +39,12 @@ export async function POST(request: NextRequest) {
 
   const parsed = aiChatRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Le message ou l’historique est invalide." }, { status: 400 });
+    return NextResponse.json(
+      {
+        error: "Le message est trop long ou l’historique dépasse la limite. Essaie un nouveau chat ou raccourcis ton dernier message.",
+      },
+      { status: 400 }
+    );
   }
 
   const { mode, messages: requestMessages } = parsed.data;

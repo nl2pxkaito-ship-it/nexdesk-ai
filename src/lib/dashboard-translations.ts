@@ -124,6 +124,7 @@ const translations = {
     premiumCheckError: "Unable to verify Premium access. Uncensored mode remains locked.",
     upgradePremium: "Upgrade to Premium",
     chatInputPlaceholder: "Describe your project in Lua, Python, JS, HTML, C++...",
+    chatPromptTooLong: "Your message is too long. Shorten it before sending.",
     sendMessage: "Send message",
   },
   fr: {
@@ -249,6 +250,7 @@ const translations = {
     premiumCheckError: "Impossible de vérifier l’accès Premium. Le mode Uncensored reste verrouillé.",
     upgradePremium: "Mettre à niveau vers Premium",
     chatInputPlaceholder: "Décris ton projet en Lua, Python, JS, HTML, C++…",
+    chatPromptTooLong: "Ton message est trop long. Raccourcis-le avant de l’envoyer.",
     sendMessage: "Envoyer le message",
   },
   es: {
@@ -374,6 +376,7 @@ const translations = {
     premiumCheckError: "No se pudo verificar el acceso Premium. Uncensored sigue bloqueado.",
     upgradePremium: "Mejorar a Premium",
     chatInputPlaceholder: "Describe tu proyecto en Lua, Python, JS, HTML, C++...",
+    chatPromptTooLong: "Tu mensaje es demasiado largo. Acórtalo antes de enviarlo.",
     sendMessage: "Enviar mensaje",
   },
   de: {
@@ -499,6 +502,7 @@ const translations = {
     premiumCheckError: "Premium-Zugang konnte nicht geprüft werden. Uncensored bleibt gesperrt.",
     upgradePremium: "Auf Premium upgraden",
     chatInputPlaceholder: "Beschreibe dein Projekt in Lua, Python, JS, HTML, C++...",
+    chatPromptTooLong: "Deine Nachricht ist zu lang. Kürze sie vor dem Senden.",
     sendMessage: "Nachricht senden",
   },
 } satisfies Record<DashboardLanguage, Record<string, string>>;

@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  MAX_CHAT_ASSISTANT_MESSAGE_CHARS,
+  MAX_CHAT_HISTORY_CHARS,
+  MAX_CHAT_MESSAGES,
+  MAX_CHAT_USER_MESSAGE_CHARS,
+} from "@/lib/chat-limits";
 
 export const loginSchema = z.object({
   email: z.string().email("Invalid email"),
@@ -24,11 +30,17 @@ export const chatMessageSchema = z.object({
 export const aiChatRequestSchema = z.object({
   mode: z.enum(["safe", "uncensored"]).default("safe"),
   messages: z.array(
-    z.object({
-      role: z.enum(["user", "assistant"]),
-      content: z.string().trim().min(1).max(4000),
-    }).strict()
-  ).min(1).max(20),
+    z.discriminatedUnion("role", [
+      z.object({
+        role: z.literal("user"),
+        content: z.string().trim().min(1).max(MAX_CHAT_USER_MESSAGE_CHARS),
+      }).strict(),
+      z.object({
+        role: z.literal("assistant"),
+        content: z.string().trim().min(1).max(MAX_CHAT_ASSISTANT_MESSAGE_CHARS),
+      }).strict(),
+    ])
+  ).min(1).max(MAX_CHAT_MESSAGES),
 }).strict().superRefine(({ messages }, context) => {
   if (messages[messages.length - 1]?.role !== "user") {
     context.addIssue({
@@ -37,7 +49,7 @@ export const aiChatRequestSchema = z.object({
       message: "The latest chat message must be from the user.",
     });
   }
-  if (messages.reduce((total, message) => total + message.content.length, 0) > 16000) {
+  if (messages.reduce((total, message) => total + message.content.length, 0) > MAX_CHAT_HISTORY_CHARS) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["messages"],
