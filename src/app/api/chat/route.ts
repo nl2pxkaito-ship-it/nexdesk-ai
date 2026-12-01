@@ -39,15 +39,18 @@ export async function POST(request: NextRequest) {
 
   const parsed = aiChatRequestSchema.safeParse(body);
   if (!parsed.success) {
+    const hasInvalidImage = parsed.error.issues.some((issue) => issue.path[0] === "image");
     return NextResponse.json(
       {
-        error: "Le message est trop long ou l’historique dépasse la limite. Essaie un nouveau chat ou raccourcis ton dernier message.",
+        error: hasInvalidImage
+          ? "Image invalide. Utilise une image PNG, JPEG ou WebP de 3 Mo maximum."
+          : "Le message est trop long ou l’historique dépasse la limite. Essaie un nouveau chat ou raccourcis ton dernier message.",
       },
       { status: 400 }
     );
   }
 
-  const { mode, messages: requestMessages } = parsed.data;
+  const { mode, image, messages: requestMessages } = parsed.data;
   if (mode === "uncensored" && !user.isPremium) {
     return NextResponse.json(
       { error: "Le mode NexDeskAI Uncensored est réservé aux comptes Premium." },
@@ -83,9 +86,14 @@ export async function POST(request: NextRequest) {
         },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemInstructions[mode] }] },
-          contents: messages.map((message) => ({
+          contents: messages.map((message, index) => ({
             role: message.role === "assistant" ? "model" : "user",
-            parts: [{ text: message.content }],
+            parts: [
+              { text: message.content },
+              ...(image && index === messages.length - 1
+                ? [{ inlineData: { mimeType: image.mimeType, data: image.data } }]
+                : []),
+            ],
           })),
           generationConfig: {
             temperature: 0.4,

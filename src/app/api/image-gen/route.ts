@@ -27,6 +27,9 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
+  if (!user.isAdmin) {
+    return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+  }
 
   let body: unknown;
   try {

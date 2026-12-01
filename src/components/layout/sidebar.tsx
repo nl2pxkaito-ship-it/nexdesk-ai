@@ -31,13 +31,22 @@ const bottomLinks = [
   { label: "settings", href: "/dashboard/settings", icon: Settings },
 ] as const;
 
-export function Sidebar({ isPluginEligible }: { isPluginEligible: boolean }) {
+export function Sidebar({
+  isPluginEligible,
+  isAdmin,
+}: {
+  isPluginEligible: boolean;
+  isAdmin: boolean;
+}) {
   const pathname = usePathname();
   const { collapsed } = useSidebar();
   const { language } = useDashboardLanguage();
-  const visibleMainLinks = isPluginEligible
-    ? [...mainLinks, { label: "plugin" as const, href: "/dashboard/plugin", icon: Puzzle }]
-    : mainLinks;
+  const visibleMainLinks = [
+    ...mainLinks.filter((link) => isAdmin || link.label !== "imageGenerator"),
+    ...(isPluginEligible
+      ? [{ label: "plugin" as const, href: "/dashboard/plugin", icon: Puzzle }]
+      : []),
+  ];
 
   return (
     <aside

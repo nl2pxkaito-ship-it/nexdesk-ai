@@ -14,6 +14,7 @@ export interface Message {
   role: "user" | "assistant";
   content: string;
   createdAt: string;
+  imageDataUrl?: string;
 }
 
 interface ChatState {
@@ -98,6 +99,20 @@ export const useChatStore = create<ChatState>()(
         return state.chats.find((c) => c.id === state.activeChatId) ?? null;
       },
     }),
-    { name: "chat-storage", skipHydration: true }
+    {
+      name: "chat-storage",
+      skipHydration: true,
+      partialize: (state) => ({
+        ...state,
+        chats: state.chats.map((chat) => ({
+          ...chat,
+          messages: chat.messages.map((message) => {
+            const persistedMessage = { ...message };
+            delete persistedMessage.imageDataUrl;
+            return persistedMessage;
+          }),
+        })),
+      }),
+    }
   )
 );

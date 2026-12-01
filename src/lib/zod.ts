@@ -27,8 +27,14 @@ export const chatMessageSchema = z.object({
   content: z.string().min(1, "Message cannot be empty"),
 });
 
+const chatImageSchema = z.object({
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  data: z.string().min(4).max(4_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+}).strict().refine((image) => image.data.length % 4 === 0);
+
 export const aiChatRequestSchema = z.object({
   mode: z.enum(["safe", "uncensored"]).default("safe"),
+  image: chatImageSchema.optional(),
   messages: z.array(
     z.discriminatedUnion("role", [
       z.object({

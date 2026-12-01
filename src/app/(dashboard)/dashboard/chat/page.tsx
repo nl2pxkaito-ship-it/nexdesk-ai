@@ -1,5 +1,12 @@
 "use client";
-import { isValidElement, useState, useRef, useEffect, type ReactNode } from "react";
+import {
+  isValidElement,
+  useState,
+  useRef,
+  useEffect,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
 import { motion } from "framer-motion";
 import {
   Send,
@@ -12,6 +19,8 @@ import {
   Search,
   LockKeyhole,
   ChevronDown,
+  ImagePlus,
+  X,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -24,6 +33,53 @@ import { useDashboardLanguage } from "@/components/providers/dashboard-language-
 import { translateDashboard } from "@/lib/dashboard-translations";
 import { buildChatContext } from "@/lib/chat-history";
 import { MAX_CHAT_USER_MESSAGE_CHARS } from "@/lib/chat-limits";
+
+const MAX_CHAT_IMAGE_BYTES = 3_000_000;
+type ChatImageMimeType = "image/jpeg" | "image/png" | "image/webp";
+const CHAT_IMAGE_TYPES: readonly ChatImageMimeType[] = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
+type SelectedChatImage = {
+  file: File;
+  previewUrl: string;
+};
+
+type ChatImagePayload = {
+  mimeType: ChatImageMimeType;
+  data: string;
+};
+
+function isChatImageMimeType(value: string): value is ChatImageMimeType {
+  return CHAT_IMAGE_TYPES.some((type) => type === value);
+}
+
+function parseChatImageDataUrl(dataUrl: string): ChatImagePayload | null {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (
+    !match ||
+    !isChatImageMimeType(match[1]) ||
+    match[2].length > 4_000_000 ||
+    match[2].length % 4 !== 0
+  ) {
+    return null;
+  }
+  return { mimeType: match[1], data: match[2] };
+}
+
+function readImageAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("Image could not be read."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Image could not be read."));
+    reader.readAsDataURL(file);
+  });
+}
 
 function getTextContent(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -89,12 +145,22 @@ export default function ChatPage() {
   const [premiumStatusError, setPremiumStatusError] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const modelPickerRef = useRef<HTMLDivElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const pendingSendRef = useRef(false);
+  const [selectedImage, setSelectedImage] = useState<SelectedChatImage | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const activeChat = getActiveChat();
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeChat?.messages]);
+
+  useEffect(() => {
+    const previewUrl = selectedImage?.previewUrl;
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [selectedImage]);
 
   useEffect(() => {
     if (!useChatStore.persist.hasHydrated()) {
@@ -142,12 +208,57 @@ export default function ChatPage() {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
+  function handleImageSelection(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+
+    if (!isChatImageMimeType(file.type)) {
+      setSendError(t("chatImageUnsupported"));
+      return;
+    }
+    if (file.size > MAX_CHAT_IMAGE_BYTES) {
+      setSendError(t("chatImageTooLarge"));
+      return;
+    }
+
+    setSelectedImage({ file, previewUrl: URL.createObjectURL(file) });
+    setSendError(null);
+  }
+
   const handleSend = async () => {
-    const prompt = input.trim();
-    if (!prompt || isStreaming) return;
+    const attachment = selectedImage;
+    const prompt = input.trim() || (attachment ? t("chatImageOnlyPrompt") : "");
+    if (!prompt || isStreaming || pendingSendRef.current) return;
     if (prompt.length > MAX_CHAT_USER_MESSAGE_CHARS) {
       setSendError(t("chatPromptTooLong"));
       return;
+    }
+
+    pendingSendRef.current = true;
+    let imageDataUrl: string | undefined;
+    let image: ChatImagePayload | undefined;
+    if (attachment) {
+      if (!isChatImageMimeType(attachment.file.type)) {
+        setSendError(t("chatImageUnsupported"));
+        pendingSendRef.current = false;
+        return;
+      }
+      try {
+        imageDataUrl = await readImageAsDataUrl(attachment.file);
+        image = parseChatImageDataUrl(imageDataUrl) ?? undefined;
+        if (!image) throw new Error("Invalid image data.");
+      } catch {
+        setSendError(t("chatImageReadError"));
+        pendingSendRef.current = false;
+        return;
+      }
+    } else {
+      const previousImage = [...(activeChat?.messages ?? [])]
+        .reverse()
+        .find((message) => message.role === "user" && message.imageDataUrl)
+        ?.imageDataUrl;
+      image = previousImage ? parseChatImageDataUrl(previousImage) ?? undefined : undefined;
     }
 
     const previousMessages = activeChat?.messages ?? [];
@@ -158,9 +269,16 @@ export default function ChatPage() {
       chatId = createChat();
       setActiveChat(chatId);
     }
-    const userMsg: Message = { id: Math.random().toString(36).substring(2), role: "user", content: prompt, createdAt: new Date().toISOString() };
+    const userMsg: Message = {
+      id: Math.random().toString(36).substring(2),
+      role: "user",
+      content: prompt,
+      createdAt: new Date().toISOString(),
+      ...(imageDataUrl ? { imageDataUrl } : {}),
+    };
     addMessage(chatId, userMsg);
     setInput("");
+    setSelectedImage(null);
     setIsStreaming(true);
 
     const assistantMsg: Message = { id: Math.random().toString(36).substring(2), role: "assistant", content: "", createdAt: new Date().toISOString() };
@@ -173,6 +291,7 @@ export default function ChatPage() {
         body: JSON.stringify({
           mode,
           messages,
+          ...(image ? { image } : {}),
         }),
       });
       const data = (await response.json()) as { reply?: unknown; error?: unknown };
@@ -187,6 +306,7 @@ export default function ChatPage() {
       updateMessage(chatId, assistantMsg.id, `Erreur : ${message}`);
     } finally {
       setIsStreaming(false);
+      pendingSendRef.current = false;
     }
   };
 
@@ -268,6 +388,13 @@ export default function ChatPage() {
                   </div>
                 )}
                 <div className={cn("max-w-[70%] rounded-2xl px-4 py-3", msg.role === "user" ? "bg-red-600 text-white" : "bg-white/10 text-white")}>
+                  {msg.role === "user" && msg.imageDataUrl && (
+                    <img
+                      src={msg.imageDataUrl}
+                      alt={msg.content}
+                      className="mb-3 max-h-64 max-w-full rounded-lg object-contain"
+                    />
+                  )}
                   {editingId === msg.id ? (
                     <div className="space-y-2">
                       <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)} className="w-full bg-black/50 rounded p-2 text-sm" rows={3} />
@@ -432,7 +559,45 @@ export default function ChatPage() {
               {sendError}
             </p>
           )}
+          {selectedImage && (
+            <div className="mb-3 flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 p-2">
+              <img
+                src={selectedImage.previewUrl}
+                alt=""
+                className="h-14 w-14 rounded-lg object-cover"
+              />
+              <span className="min-w-0 flex-1 truncate text-sm text-white/70">
+                {selectedImage.file.name}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("chatRemoveImage")}
+                onClick={() => setSelectedImage(null)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
           <div className="flex gap-2">
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={handleImageSelection}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={t("chatAttachImage")}
+              title={t("chatAttachImage")}
+              disabled={isStreaming}
+              onClick={() => imageInputRef.current?.click()}
+            >
+              <ImagePlus className="h-4 w-4" />
+            </Button>
             <Input
               value={input}
               maxLength={MAX_CHAT_USER_MESSAGE_CHARS}
@@ -446,7 +611,7 @@ export default function ChatPage() {
             />
             <Button
               onClick={handleSend}
-              disabled={!input.trim() || isStreaming}
+              disabled={(!input.trim() && !selectedImage) || isStreaming}
               aria-label={t("sendMessage")}
             >
               <Send className="w-4 h-4" />

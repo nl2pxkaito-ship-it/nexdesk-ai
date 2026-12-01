@@ -15,6 +15,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <DashboardLayout
       isPluginEligible={Boolean(user?.isPremium)}
+      isAdmin={Boolean(user?.isAdmin)}
       profileImage={getProfileImageUrl(user?.image ?? null)}
       profileName={user?.name ?? null}
       initialLanguage={getDashboardLanguage(settings?.language)}
