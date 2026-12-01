@@ -46,7 +46,7 @@ export const userSettingsSchema = z.object({
   pushNotif: z.boolean(),
 });
 
-const robloxServiceSchema = z.enum([
+const robloxServiceNames = [
   "Workspace",
   "ServerScriptService",
   "StarterGui",
@@ -57,6 +57,13 @@ const robloxServiceSchema = z.enum([
   "Lighting",
   "SoundService",
   "Teams",
+] as const;
+
+const robloxServiceSchema = z.enum(robloxServiceNames);
+const robloxNodeServiceSchema = z.enum([
+  ...robloxServiceNames,
+  "StarterPlayerScripts",
+  "StarterCharacterScripts",
 ]);
 
 const robloxEnumTypeSchema = z.enum([
@@ -202,7 +209,7 @@ const robloxNodeBase = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
   name: z.string().trim().min(1).max(80),
   parentId: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).optional(),
-  service: robloxServiceSchema.optional(),
+  service: robloxNodeServiceSchema.optional(),
 });
 
 const robloxInstanceNodeSchema = robloxNodeBase.extend({

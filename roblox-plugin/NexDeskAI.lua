@@ -345,10 +345,16 @@ local function createProject(project, target)
 					error("Parent introuvable pour " .. tostring(node.name))
 				end
 			elseif node.service then
-				if not allowedServices[node.service] then
+				if node.service == "StarterPlayerScripts" or node.service == "StarterCharacterScripts" then
+					parent = game:GetService("StarterPlayer"):FindFirstChild(node.service)
+					if not parent then
+						error("Conteneur introuvable sous StarterPlayer : " .. node.service)
+					end
+				elseif allowedServices[node.service] then
+					parent = game:GetService(node.service)
+				else
 					error("Service parent non autorisé : " .. tostring(node.service))
 				end
-				parent = game:GetService(node.service)
 			end
 
 			instance.Name = node.name
