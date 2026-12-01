@@ -6,7 +6,10 @@ import { Topbar } from "./topbar";
 import { useSidebar } from "@/store/use-sidebar";
 import { useTheme } from "@/store/use-theme";
 import { DashboardLanguageProvider } from "@/components/providers/dashboard-language-provider";
-import type { DashboardLanguage } from "@/lib/dashboard-translations";
+import {
+  translateDashboard,
+  type DashboardLanguage,
+} from "@/lib/dashboard-translations";
 
 export function DashboardLayout({
   children,
@@ -27,10 +30,11 @@ export function DashboardLayout({
   initialTheme: "dark" | "light";
   initialHasBackground: boolean;
 }) {
-  const { collapsed } = useSidebar();
+  const { collapsed, toggle: toggleSidebar } = useSidebar();
   const { theme, setTheme } = useTheme();
   const [themeReady, setThemeReady] = useState(false);
   const [hasBackground, setHasBackground] = useState(initialHasBackground);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     setTheme(initialTheme);
@@ -44,6 +48,34 @@ export function DashboardLayout({
     window.addEventListener("background-image-updated", handleBackgroundUpdated);
     return () => window.removeEventListener("background-image-updated", handleBackgroundUpdated);
   }, []);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(min-width: 768px)");
+    const closeMenuOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileMenuOpen(false);
+    };
+
+    mediaQuery.addEventListener("change", closeMenuOnDesktop);
+    return () => mediaQuery.removeEventListener("change", closeMenuOnDesktop);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileMenuOpen]);
+
+  function handleMenuToggle() {
+    if (window.matchMedia("(min-width: 768px)").matches) {
+      toggleSidebar();
+      return;
+    }
+    setMobileMenuOpen((open) => !open);
+  }
 
   const activeTheme = themeReady ? theme : initialTheme;
   const overlay =
@@ -62,9 +94,26 @@ export function DashboardLayout({
           backgroundSize: "cover",
         }}
       >
-        <Sidebar isPluginEligible={isPluginEligible} isAdmin={isAdmin} />
+        {mobileMenuOpen && (
+          <button
+            type="button"
+            aria-label={translateDashboard(initialLanguage, "closeMenu")}
+            className="fixed inset-0 z-30 bg-black/60 md:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+        )}
+        <Sidebar
+          isPluginEligible={isPluginEligible}
+          isAdmin={isAdmin}
+          mobileMenuOpen={mobileMenuOpen}
+          onNavigate={() => setMobileMenuOpen(false)}
+        />
         <div className={`transition-all duration-300 ${collapsed ? "md:pl-20" : "md:pl-64"}`}>
-          <Topbar profileImage={profileImage} profileName={profileName} />
+          <Topbar
+            profileImage={profileImage}
+            profileName={profileName}
+            onMenuToggle={handleMenuToggle}
+          />
           <main className="p-6">{children}</main>
         </div>
       </div>

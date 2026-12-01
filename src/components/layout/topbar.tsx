@@ -4,7 +4,6 @@ import Image from "next/image";
 import { Bell, Search, Sun, Moon, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useSidebar } from "@/store/use-sidebar";
 import { useTheme } from "@/store/use-theme";
 import { useEffect, useState } from "react";
 import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
@@ -13,11 +12,12 @@ import { translateDashboard } from "@/lib/dashboard-translations";
 export function Topbar({
   profileImage,
   profileName,
+  onMenuToggle,
 }: {
   profileImage: string | null;
   profileName: string | null;
+  onMenuToggle: () => void;
 }) {
-  const { toggle } = useSidebar();
   const { theme, setTheme } = useTheme();
   const { language } = useDashboardLanguage();
   const [mounted, setMounted] = useState(false);
@@ -90,7 +90,12 @@ export function Topbar({
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/10 bg-black/50 backdrop-blur-xl px-6">
       <div className="flex items-center gap-4 flex-1">
-        <Button variant="ghost" size="icon" onClick={toggle}>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onMenuToggle}
+          aria-label={translateDashboard(language, "toggleMenu")}
+        >
           <Menu className="w-5 h-5" />
         </Button>
         <div className="relative max-w-md w-full hidden md:block">
