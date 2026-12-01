@@ -1,6 +1,6 @@
 # NexDesk AI Roblox Studio Plugin
 
-The plugin is reserved for Premium and Admin accounts. It sends prompts to the signed-in NexDesk account and asks Gemini to build Roblox instances, visible `StarterGui` interfaces, and Luau scripts. Generated scripts are inserted as source; the plugin never starts Play/Test or executes them.
+The plugin is reserved for Premium and Admin accounts. It sends prompts to the signed-in NexDesk account and asks Gemini to build Roblox maps, buildings, interfaces, and multi-service gameplay systems with Luau scripts. Generated projects can contain up to 150 validated instances and scripts. Scripts are inserted as source; the plugin never starts Play/Test or executes them.
 
 ## Creator Store description
 
@@ -32,7 +32,7 @@ Premium is requested manually at `nexdeskai.support@gmail.com`: 1 € per month 
 5. Delete the temporary script. The **NexDesk AI** button appears in the Plugins toolbar.
 6. Open the plugin panel. For local development, set the server URL to `http://localhost:3000`; use your deployed HTTPS URL for a hosted NexDesk server. Paste the token from Dashboard > Plugin.
 7. If Studio requests permission for network access, allow it. For local projects, enable HTTP requests under **Game Settings > Security** if Studio requires it.
-8. For a visible interface, set the target service to `StarterGui`, enter a description, and click **Créer dans Roblox Studio**. Press **Play** to preview the interface in the game.
+8. Choose a default service, enter a description, and click **Créer dans Roblox Studio**. The generator can distribute root objects across supported services in one project: maps in `Workspace`, server scripts in `ServerScriptService`, templates in `ServerStorage`, shared modules/remotes in `ReplicatedStorage`, interfaces in `StarterGui`, and client scripts in `StarterPlayerScripts`. Press **Play** to preview and test the result. Inspect generated scripts before publishing; the plugin inserts them but never executes them.
 
 For a one-click install from Roblox Studio, publish the plugin to the Roblox Creator Store first, then set `ROBLOX_CREATOR_STORE_URL` on the NexDesk server to the published asset URL and restart the app.
 

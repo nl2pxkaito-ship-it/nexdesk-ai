@@ -52,11 +52,17 @@ const robloxServiceSchema = z.enum([
   "StarterGui",
   "ReplicatedStorage",
   "ServerStorage",
+  "StarterPack",
+  "StarterPlayer",
+  "Lighting",
+  "SoundService",
+  "Teams",
 ]);
 
 const robloxEnumTypeSchema = z.enum([
   "Material",
   "PartType",
+  "NormalId",
   "Font",
   "AutomaticSize",
   "ZIndexBehavior",
@@ -110,10 +116,27 @@ const robloxPropertyValueSchema = z.union([
 ]);
 
 const robloxInstanceProperties: Record<string, string[]> = {
-  Part: ["Anchored", "CanCollide", "Size", "Position", "Color", "Material", "Transparency", "Shape"],
-  SpawnLocation: ["Anchored", "CanCollide", "Size", "Position", "Color", "Material", "Transparency"],
+  Part: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "CastShadow", "Size", "Position", "Orientation", "Color", "Material", "Transparency", "Reflectance", "Shape"],
+  WedgePart: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "CastShadow", "Size", "Position", "Orientation", "Color", "Material", "Transparency", "Reflectance"],
+  CornerWedgePart: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "CastShadow", "Size", "Position", "Orientation", "Color", "Material", "Transparency", "Reflectance"],
+  TrussPart: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency"],
+  Seat: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency"],
+  VehicleSeat: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency", "MaxSpeed", "Torque", "TurnSpeed"],
+  SpawnLocation: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency"],
+  Attachment: ["Position", "Orientation", "Axis", "SecondaryAxis"],
+  PointLight: ["Enabled", "Color", "Brightness", "Range", "Shadows"],
+  SpotLight: ["Enabled", "Color", "Brightness", "Range", "Shadows", "Angle", "Face"],
+  SurfaceLight: ["Enabled", "Color", "Brightness", "Range", "Shadows", "Angle", "Face"],
+  ProximityPrompt: ["ActionText", "ObjectText", "HoldDuration", "MaxActivationDistance", "RequiresLineOfSight", "Enabled"],
+  ClickDetector: ["MaxActivationDistance"],
+  Sound: ["SoundId", "Volume", "PlaybackSpeed", "Looped", "RollOffMaxDistance"],
+  Decal: ["Texture", "Face", "Transparency", "Color3"],
+  Texture: ["Texture", "Face", "Transparency", "Color3", "StudsPerTileU", "StudsPerTileV"],
+  Highlight: ["Enabled", "FillColor", "FillTransparency", "OutlineColor", "OutlineTransparency"],
   ScreenGui: ["ResetOnSpawn", "IgnoreGuiInset", "DisplayOrder", "ZIndexBehavior"],
   Frame: ["Size", "Position", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "BorderSizePixel", "Visible", "Rotation", "ClipsDescendants", "Active", "Draggable"],
+  BillboardGui: ["Size", "StudsOffset", "AlwaysOnTop", "Enabled", "LightInfluence", "MaxDistance"],
+  SurfaceGui: ["CanvasSize", "Face", "AlwaysOnTop", "Enabled", "LightInfluence"],
   TextLabel: ["Size", "Position", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "BorderSizePixel", "Visible", "Text", "TextColor3", "TextSize", "TextScaled", "TextWrapped", "Font", "FontFace", "TextXAlignment", "TextYAlignment"],
   TextButton: ["Size", "Position", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "BorderSizePixel", "Visible", "Text", "TextColor3", "TextSize", "TextScaled", "TextWrapped", "Font", "FontFace", "TextXAlignment", "TextYAlignment", "AutoButtonColor"],
   TextBox: ["Size", "Position", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "BorderSizePixel", "Visible", "Text", "TextColor3", "TextSize", "TextScaled", "TextWrapped", "Font", "FontFace", "TextXAlignment", "TextYAlignment", "PlaceholderText", "PlaceholderColor3", "ClearTextOnFocus"],
@@ -126,38 +149,65 @@ const robloxInstanceProperties: Record<string, string[]> = {
   NumberValue: ["Value"],
   StringValue: ["Value"],
   BoolValue: ["Value"],
+  ObjectValue: ["Value"],
 };
+
+const robloxInstanceClassNames = [
+  "Folder",
+  "Model",
+  "Part",
+  "WedgePart",
+  "CornerWedgePart",
+  "TrussPart",
+  "Seat",
+  "VehicleSeat",
+  "SpawnLocation",
+  "Attachment",
+  "PointLight",
+  "SpotLight",
+  "SurfaceLight",
+  "ProximityPrompt",
+  "ClickDetector",
+  "Sound",
+  "Decal",
+  "Texture",
+  "Highlight",
+  "RemoteEvent",
+  "RemoteFunction",
+  "BindableEvent",
+  "BindableFunction",
+  "ScreenGui",
+  "BillboardGui",
+  "SurfaceGui",
+  "Frame",
+  "TextLabel",
+  "TextButton",
+  "TextBox",
+  "ScrollingFrame",
+  "UICorner",
+  "UIStroke",
+  "UIListLayout",
+  "UIPadding",
+  "IntValue",
+  "NumberValue",
+  "StringValue",
+  "BoolValue",
+  "ObjectValue",
+  "Configuration",
+  "StarterPlayerScripts",
+  "StarterCharacterScripts",
+] as const;
 
 const robloxNodeBase = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
   name: z.string().trim().min(1).max(80),
   parentId: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).optional(),
+  service: robloxServiceSchema.optional(),
 });
 
 const robloxInstanceNodeSchema = robloxNodeBase.extend({
   kind: z.literal("instance"),
-  className: z.enum([
-    "Folder",
-    "Model",
-    "Part",
-    "SpawnLocation",
-    "RemoteEvent",
-    "RemoteFunction",
-    "ScreenGui",
-    "Frame",
-    "TextLabel",
-    "TextButton",
-    "TextBox",
-    "ScrollingFrame",
-    "UICorner",
-    "UIStroke",
-    "UIListLayout",
-    "UIPadding",
-    "IntValue",
-    "NumberValue",
-    "StringValue",
-    "BoolValue",
-  ]),
+  className: z.enum(robloxInstanceClassNames),
   properties: z.record(z.string(), robloxPropertyValueSchema).default({}),
 });
 
@@ -194,7 +244,7 @@ export const adminUserUpdateSchema = z.object({
 export const robloxGeneratedProjectSchema = z.object({
   name: z.string().trim().min(1).max(60),
   summary: z.string().trim().min(1).max(500),
-  nodes: z.array(robloxNodeSchema).min(1).max(50),
+  nodes: z.array(robloxNodeSchema).min(1).max(150),
 }).superRefine((project, context) => {
   const knownIds = new Set<string>();
   project.nodes.forEach((node, index) => {
@@ -239,6 +289,13 @@ export const robloxGeneratedProjectSchema = z.object({
         code: z.ZodIssueCode.custom,
         path: ["nodes", index, "parentId"],
         message: "A parent must be defined before its children",
+      });
+    }
+    if (node.parentId && node.service) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["nodes", index, "service"],
+        message: "Only root nodes can select a target service",
       });
     }
     knownIds.add(node.id);

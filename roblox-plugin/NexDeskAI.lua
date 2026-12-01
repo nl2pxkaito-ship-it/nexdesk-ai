@@ -97,14 +97,14 @@ local urlInput = makeInput(
 	3,
 	32,
 	plugin:GetSetting("NexDeskUrl") or "http://localhost:3000",
-	"https://ton-site.example",
+	"https://nexdesk-ai-two.vercel.app/",
 	false
 )
 
 makeLabel("Jeton de connexion (créé dans Dashboard > Plugin)", 4)
 local tokenInput = makeInput(5, 32, plugin:GetSetting("NexDeskToken") or "", "nxd_...", false)
 
-makeLabel("Service parent — StarterGui affiche l’interface en jeu", 6)
+makeLabel("Service par défaut — les éléments peuvent être répartis entre services", 6)
 local serviceInput = makeInput(
 	7,
 	32,
@@ -140,7 +140,7 @@ local statusLabel = make("TextLabel", {
 	Font = Enum.Font.Gotham,
 	LayoutOrder = 11,
 	Size = UDim2.new(1, 0, 0, 82),
-	Text = "Les objets seront ajoutés sans supprimer le contenu existant. Les scripts ne sont pas exécutés par le plugin.",
+	Text = "Crée des maps, bâtiments et systèmes sur plusieurs services. Les objets existants ne sont pas supprimés ; les scripts sont insérés sans être exécutés.",
 	TextColor3 = Color3.fromRGB(165, 165, 173),
 	TextSize = 12,
 	TextWrapped = true,
@@ -154,16 +154,40 @@ local allowedServices = {
 	StarterGui = true,
 	ReplicatedStorage = true,
 	ServerStorage = true,
+	StarterPack = true,
+	StarterPlayer = true,
+	Lighting = true,
+	SoundService = true,
+	Teams = true,
 }
 
 local allowedClasses = {
 	Folder = true,
 	Model = true,
 	Part = true,
+	WedgePart = true,
+	CornerWedgePart = true,
+	TrussPart = true,
+	Seat = true,
+	VehicleSeat = true,
 	SpawnLocation = true,
+	Attachment = true,
+	PointLight = true,
+	SpotLight = true,
+	SurfaceLight = true,
+	ProximityPrompt = true,
+	ClickDetector = true,
+	Sound = true,
+	Decal = true,
+	Texture = true,
+	Highlight = true,
 	RemoteEvent = true,
 	RemoteFunction = true,
+	BindableEvent = true,
+	BindableFunction = true,
 	ScreenGui = true,
+	BillboardGui = true,
+	SurfaceGui = true,
 	Frame = true,
 	TextLabel = true,
 	TextButton = true,
@@ -177,16 +201,37 @@ local allowedClasses = {
 	NumberValue = true,
 	StringValue = true,
 	BoolValue = true,
+	ObjectValue = true,
+	Configuration = true,
+	StarterPlayerScripts = true,
+	StarterCharacterScripts = true,
 	Script = true,
 	LocalScript = true,
 	ModuleScript = true,
 }
 
 local allowedProperties = {
-	Part = { Anchored = true, CanCollide = true, Size = true, Position = true, Color = true, Material = true, Transparency = true, Shape = true },
-	SpawnLocation = { Anchored = true, CanCollide = true, Size = true, Position = true, Color = true, Material = true, Transparency = true },
+	Part = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, CastShadow = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true, Reflectance = true, Shape = true },
+	WedgePart = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, CastShadow = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true, Reflectance = true },
+	CornerWedgePart = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, CastShadow = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true, Reflectance = true },
+	TrussPart = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true },
+	Seat = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true },
+	VehicleSeat = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true, MaxSpeed = true, Torque = true, TurnSpeed = true },
+	SpawnLocation = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true },
+	Attachment = { Position = true, Orientation = true, Axis = true, SecondaryAxis = true },
+	PointLight = { Enabled = true, Color = true, Brightness = true, Range = true, Shadows = true },
+	SpotLight = { Enabled = true, Color = true, Brightness = true, Range = true, Shadows = true, Angle = true, Face = true },
+	SurfaceLight = { Enabled = true, Color = true, Brightness = true, Range = true, Shadows = true, Angle = true, Face = true },
+	ProximityPrompt = { ActionText = true, ObjectText = true, HoldDuration = true, MaxActivationDistance = true, RequiresLineOfSight = true, Enabled = true },
+	ClickDetector = { MaxActivationDistance = true },
+	Sound = { SoundId = true, Volume = true, PlaybackSpeed = true, Looped = true, RollOffMaxDistance = true },
+	Decal = { Texture = true, Face = true, Transparency = true, Color3 = true },
+	Texture = { Texture = true, Face = true, Transparency = true, Color3 = true, StudsPerTileU = true, StudsPerTileV = true },
+	Highlight = { Enabled = true, FillColor = true, FillTransparency = true, OutlineColor = true, OutlineTransparency = true },
 	ScreenGui = { ResetOnSpawn = true, IgnoreGuiInset = true, DisplayOrder = true, ZIndexBehavior = true },
 	Frame = { Size = true, Position = true, AnchorPoint = true, BackgroundColor3 = true, BackgroundTransparency = true, BorderSizePixel = true, Visible = true, Rotation = true, ClipsDescendants = true, Active = true, Draggable = true },
+	BillboardGui = { Size = true, StudsOffset = true, AlwaysOnTop = true, Enabled = true, LightInfluence = true, MaxDistance = true },
+	SurfaceGui = { CanvasSize = true, Face = true, AlwaysOnTop = true, Enabled = true, LightInfluence = true },
 	TextLabel = { Size = true, Position = true, AnchorPoint = true, BackgroundColor3 = true, BackgroundTransparency = true, BorderSizePixel = true, Visible = true, Text = true, TextColor3 = true, TextSize = true, TextScaled = true, TextWrapped = true, Font = true, FontFace = true, TextXAlignment = true, TextYAlignment = true },
 	TextButton = { Size = true, Position = true, AnchorPoint = true, BackgroundColor3 = true, BackgroundTransparency = true, BorderSizePixel = true, Visible = true, Text = true, TextColor3 = true, TextSize = true, TextScaled = true, TextWrapped = true, Font = true, FontFace = true, TextXAlignment = true, TextYAlignment = true, AutoButtonColor = true },
 	TextBox = { Size = true, Position = true, AnchorPoint = true, BackgroundColor3 = true, BackgroundTransparency = true, BorderSizePixel = true, Visible = true, Text = true, TextColor3 = true, TextSize = true, TextScaled = true, TextWrapped = true, Font = true, FontFace = true, TextXAlignment = true, TextYAlignment = true, PlaceholderText = true, PlaceholderColor3 = true, ClearTextOnFocus = true },
@@ -199,11 +244,13 @@ local allowedProperties = {
 	NumberValue = { Value = true },
 	StringValue = { Value = true },
 	BoolValue = { Value = true },
+	ObjectValue = { Value = true },
 }
 
 local allowedEnums = {
 	Material = true,
 	PartType = true,
+	NormalId = true,
 	Font = true,
 	AutomaticSize = true,
 	ZIndexBehavior = true,
@@ -297,6 +344,11 @@ local function createProject(project, target)
 				if not parent then
 					error("Parent introuvable pour " .. tostring(node.name))
 				end
+			elseif node.service then
+				if not allowedServices[node.service] then
+					error("Service parent non autorisé : " .. tostring(node.service))
+				end
+				parent = game:GetService(node.service)
 			end
 
 			instance.Name = node.name
