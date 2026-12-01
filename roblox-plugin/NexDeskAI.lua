@@ -4,7 +4,7 @@ local toolbar = plugin:CreateToolbar("NexDeskAI")
 local button = toolbar:CreateButton(
 	"NexDeskAI",
 	"Open NexdeskAI",
-	"rbxassetid://83822255987548"
+	"rbxassetid://137771819246078"
 )
 button.ClickableWhenViewportHidden = true
 
