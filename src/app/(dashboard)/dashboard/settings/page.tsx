@@ -6,9 +6,15 @@ import { Bell, Globe, Moon, Shield, Sun, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RobloxPluginSettings } from "@/components/dashboard/roblox-plugin-settings";
 import { useTheme } from "@/store/use-theme";
+import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
+import {
+  getDashboardLanguage,
+  translateDashboard,
+  type DashboardLanguage,
+} from "@/lib/dashboard-translations";
 
 type Settings = {
-  language: "en" | "fr" | "es" | "de";
+  language: DashboardLanguage;
   theme: "dark" | "light";
   emailNotif: boolean;
   pushNotif: boolean;
@@ -16,10 +22,14 @@ type Settings = {
 
 export default function SettingsPage() {
   const setTheme = useTheme((state) => state.setTheme);
+  const { language, setLanguage } = useDashboardLanguage();
+  const t = (key: Parameters<typeof translateDashboard>[1]) =>
+    translateDashboard(language, key);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [savedSettings, setSavedSettings] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [languageSaving, setLanguageSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -35,17 +45,18 @@ export default function SettingsPage() {
         };
         if (!response.ok || !data.settings) {
           throw new Error(
-            getErrorMessage(data.error, "Impossible de charger les paramètres.")
+            getErrorMessage(data.error, "Unable to load settings.")
           );
         }
         if (active) {
           setSettings(data.settings);
           setSavedSettings(data.settings);
           setTheme(data.settings.theme);
+          setLanguage(getDashboardLanguage(data.settings.language));
         }
       } catch (caught) {
         if (active) {
-          setError(caught instanceof Error ? caught.message : "Une erreur est survenue.");
+          setError(caught instanceof Error ? caught.message : "Something went wrong.");
         }
       } finally {
         if (active) setLoading(false);
@@ -56,7 +67,7 @@ export default function SettingsPage() {
     return () => {
       active = false;
     };
-  }, [setTheme]);
+  }, [setLanguage, setTheme]);
 
   function updateSettings<K extends keyof Settings>(key: K, value: Settings[K]) {
     setSettings((current) => (current ? { ...current, [key]: value } : current));
@@ -82,17 +93,60 @@ export default function SettingsPage() {
       };
       if (!response.ok || !data.settings) {
         throw new Error(
-          getErrorMessage(data.error, "Impossible d’enregistrer les paramètres.")
+          getErrorMessage(data.error, t("saveSettingsError"))
         );
       }
       setSettings(data.settings);
       setSavedSettings(data.settings);
       setTheme(data.settings.theme);
-      setNotice("Paramètres enregistrés.");
+      setLanguage(data.settings.language);
+      setNotice(t("savedSettings"));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Une erreur est survenue.");
+      setError(caught instanceof Error ? caught.message : t("settingsGenericError"));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveLanguage(nextLanguage: DashboardLanguage) {
+    if (!settings || nextLanguage === settings.language || languageSaving) return;
+
+    const previousLanguage = settings.language;
+    setSettings((current) => current && { ...current, language: nextLanguage });
+    setLanguage(nextLanguage);
+    setLanguageSaving(true);
+    setError(null);
+    setNotice(null);
+
+    try {
+      const response = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: nextLanguage }),
+      });
+      const data = (await response.json()) as {
+        settings?: Settings;
+        error?: unknown;
+      };
+      const updatedSettings = data.settings;
+      if (!response.ok || !updatedSettings) {
+        throw new Error(getErrorMessage(data.error, t("saveLanguageError")));
+      }
+
+      setSettings((current) =>
+        current ? { ...current, language: updatedSettings.language } : current
+      );
+      setSavedSettings((current) =>
+        current ? { ...current, language: updatedSettings.language } : current
+      );
+      setLanguage(updatedSettings.language);
+      setNotice(translateDashboard(updatedSettings.language, "languageSaved"));
+    } catch (caught) {
+      setSettings((current) => current && { ...current, language: previousLanguage });
+      setLanguage(previousLanguage);
+      setError(caught instanceof Error ? caught.message : t("settingsGenericError"));
+    } finally {
+      setLanguageSaving(false);
     }
   }
 
@@ -104,19 +158,19 @@ export default function SettingsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="mb-2 text-3xl font-bold">Settings</h1>
-        <p className="text-white/60">Customize your NexDesk experience.</p>
+        <h1 className="mb-2 text-3xl font-bold">{t("settings")}</h1>
+        <p className="text-white/60">{t("settingsDescription")}</p>
       </motion.div>
 
       {loading ? (
-        <p className="text-sm text-white/60">Chargement des paramètres…</p>
+        <p className="text-sm text-white/60">{t("loadingSettings")}</p>
       ) : (
         <>
           <div className="space-y-4">
             <SettingCard
               icon={<Moon className="h-5 w-5" />}
-              title="Theme"
-              desc="Toggle between dark and light mode"
+              title={t("theme")}
+              desc={t("themeDescription")}
             >
               <Button
                 variant="outline"
@@ -133,21 +187,19 @@ export default function SettingsPage() {
                 ) : (
                   <Moon className="mr-2 h-4 w-4" />
                 )}
-                {settings?.theme === "dark" ? "Light Mode" : "Dark Mode"}
+                {settings?.theme === "dark" ? t("lightMode") : t("darkMode")}
               </Button>
             </SettingCard>
 
             <SettingCard
               icon={<Globe className="h-5 w-5" />}
-              title="Language"
-              desc="Choose your preferred language"
+              title={t("language")}
+              desc={t("languageDescription")}
             >
               <select
                 value={settings?.language ?? "en"}
-                disabled={!settings}
-                onChange={(event) =>
-                  updateSettings("language", event.target.value as Settings["language"])
-                }
+                disabled={!settings || languageSaving}
+                onChange={(event) => void saveLanguage(getDashboardLanguage(event.target.value))}
                 className="rounded-lg border border-white/10 bg-black/50 px-4 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
               >
                 <option value="en">English</option>
@@ -159,18 +211,18 @@ export default function SettingsPage() {
 
             <SettingCard
               icon={<Bell className="h-5 w-5" />}
-              title="Notifications"
-              desc="Manage your notification preferences"
+              title={t("notifications")}
+              desc={t("notificationsDescription")}
             >
               <div className="space-y-2">
                 <Toggle
-                  label="Email notifications"
+                  label={t("emailNotifications")}
                   value={settings?.emailNotif ?? false}
                   disabled={!settings}
                   onChange={(value) => updateSettings("emailNotif", value)}
                 />
                 <Toggle
-                  label="Push notifications"
+                  label={t("pushNotifications")}
                   value={settings?.pushNotif ?? false}
                   disabled={!settings}
                   onChange={(value) => updateSettings("pushNotif", value)}
@@ -180,13 +232,13 @@ export default function SettingsPage() {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button onClick={saveSettings} disabled={!hasChanges || saving || !settings}>
-              {saving ? "Enregistrement…" : "Enregistrer les paramètres"}
+            <Button onClick={saveSettings} disabled={!hasChanges || saving || languageSaving || !settings}>
+              {saving ? t("saving") : t("saveSettings")}
             </Button>
             {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
             {!error && notice && <p role="status" className="text-sm text-green-400">{notice}</p>}
             {!error && !notice && hasChanges && (
-              <p className="text-sm text-white/50">Modifications non enregistrées</p>
+              <p className="text-sm text-white/50">{t("unsavedChanges")}</p>
             )}
           </div>
         </>
@@ -195,18 +247,18 @@ export default function SettingsPage() {
       <div className="space-y-4">
         <SettingCard
           icon={<Shield className="h-5 w-5" />}
-          title="Security"
-          desc="Manage your password and 2FA"
+          title={t("security")}
+          desc={t("securityDescription")}
         >
-          <Button variant="outline">Change Password</Button>
+          <Button variant="outline">{t("changePassword")}</Button>
         </SettingCard>
 
         <SettingCard
           icon={<Trash2 className="h-5 w-5 text-red-500" />}
-          title="Danger Zone"
-          desc="Permanently delete your account"
+          title={t("dangerZone")}
+          desc={t("dangerZoneDescription")}
         >
-          <Button variant="destructive">Delete Account</Button>
+          <Button variant="destructive">{t("deleteAccount")}</Button>
         </SettingCard>
       </div>
 

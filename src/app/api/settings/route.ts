@@ -53,3 +53,35 @@ export async function PUT(request: NextRequest) {
 
   return NextResponse.json({ settings });
 }
+
+export async function PATCH(request: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = userSettingsSchema.shape.language.safeParse(
+    typeof body === "object" && body !== null && "language" in body
+      ? body.language
+      : undefined
+  );
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  }
+
+  const settings = await prisma.settings.upsert({
+    where: { userId: user.id },
+    create: { userId: user.id, language: parsed.data },
+    update: { language: parsed.data },
+    select: settingsSelect,
+  });
+
+  return NextResponse.json({ settings });
+}

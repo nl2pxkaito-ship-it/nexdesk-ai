@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { useSidebar } from "@/store/use-sidebar";
 import { useTheme } from "@/store/use-theme";
 import { useEffect, useState } from "react";
+import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
+import { translateDashboard } from "@/lib/dashboard-translations";
 
 export function Topbar({
   profileImage,
@@ -16,6 +18,7 @@ export function Topbar({
 }) {
   const { toggle } = useSidebar();
   const { theme, toggleTheme } = useTheme();
+  const { language } = useDashboardLanguage();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
@@ -28,7 +31,7 @@ export function Topbar({
         </Button>
         <div className="relative max-w-md w-full hidden md:block">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
-          <Input placeholder="Search..." className="pl-10 bg-white/5" />
+          <Input placeholder={translateDashboard(language, "search")} className="pl-10 bg-white/5" />
         </div>
       </div>
 
@@ -46,7 +49,7 @@ export function Topbar({
           {profileImage ? (
             <Image
               src={profileImage}
-              alt={`Photo de profil de ${profileName ?? "l’utilisateur"}`}
+              alt={`${translateDashboard(language, "profile")} - ${profileName ?? translateDashboard(language, "user")}`}
               width={36}
               height={36}
               unoptimized

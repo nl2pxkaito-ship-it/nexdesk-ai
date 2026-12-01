@@ -10,29 +10,32 @@ import {
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/store/use-sidebar";
 import { Logo } from "@/components/ui/logo";
+import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
+import { translateDashboard } from "@/lib/dashboard-translations";
 
 const mainLinks = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "AI Chat", href: "/dashboard/chat", icon: MessageSquare },
-  { label: "Workspace", href: "/dashboard/workspace", icon: FolderOpen },
-  { label: "History", href: "/dashboard/history", icon: History },
-  { label: "Gallery", href: "/dashboard/gallery", icon: ImageIcon2 },
-  { label: "Templates", href: "/dashboard/templates", icon: LayoutTemplate },
-  { label: "Premium", href: "/dashboard/premium", icon: Crown },
-];
+  { label: "dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "aiChat", href: "/dashboard/chat", icon: MessageSquare },
+  { label: "workspace", href: "/dashboard/workspace", icon: FolderOpen },
+  { label: "history", href: "/dashboard/history", icon: History },
+  { label: "gallery", href: "/dashboard/gallery", icon: ImageIcon2 },
+  { label: "templates", href: "/dashboard/templates", icon: LayoutTemplate },
+  { label: "premium", href: "/dashboard/premium", icon: Crown },
+] as const;
 
 const bottomLinks = [
-  { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
-  { label: "Support", href: "/dashboard/support", icon: LifeBuoy },
-  { label: "Profile", href: "/dashboard/profile", icon: User },
-  { label: "Settings", href: "/dashboard/settings", icon: Settings },
-];
+  { label: "notifications", href: "/dashboard/notifications", icon: Bell },
+  { label: "support", href: "/dashboard/support", icon: LifeBuoy },
+  { label: "profile", href: "/dashboard/profile", icon: User },
+  { label: "settings", href: "/dashboard/settings", icon: Settings },
+] as const;
 
 export function Sidebar({ isPluginEligible }: { isPluginEligible: boolean }) {
   const pathname = usePathname();
   const { collapsed } = useSidebar();
+  const { language } = useDashboardLanguage();
   const visibleMainLinks = isPluginEligible
-    ? [...mainLinks, { label: "Plugin", href: "/dashboard/plugin", icon: Puzzle }]
+    ? [...mainLinks, { label: "plugin" as const, href: "/dashboard/plugin", icon: Puzzle }]
     : mainLinks;
 
   return (
@@ -58,7 +61,9 @@ export function Sidebar({ isPluginEligible }: { isPluginEligible: boolean }) {
         <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
           {!collapsed && (
             <div className="px-3 py-2 mb-2">
-              <p className="text-xs font-semibold text-white/40 uppercase tracking-wider">Main</p>
+              <p className="text-xs font-semibold text-white/40 uppercase tracking-wider">
+                {translateDashboard(language, "main")}
+              </p>
             </div>
           )}
           {visibleMainLinks.map((link) => {
@@ -76,7 +81,7 @@ export function Sidebar({ isPluginEligible }: { isPluginEligible: boolean }) {
                   )}
                 >
                   <Icon className={cn("w-5 h-5", active && "text-red-500")} />
-                  {!collapsed && <span>{link.label}</span>}
+                  {!collapsed && <span>{translateDashboard(language, link.label)}</span>}
                   {active && !collapsed && (
                     <motion.div layoutId="activeIndicator" className="ml-auto">
                       <Zap className="w-4 h-4 text-red-500" />
@@ -91,7 +96,9 @@ export function Sidebar({ isPluginEligible }: { isPluginEligible: boolean }) {
         <div className="border-t border-white/10 py-4 px-3 space-y-1">
           {!collapsed && (
             <div className="px-3 py-2 mb-2">
-              <p className="text-xs font-semibold text-white/40 uppercase tracking-wider">Account</p>
+              <p className="text-xs font-semibold text-white/40 uppercase tracking-wider">
+                {translateDashboard(language, "account")}
+              </p>
             </div>
           )}
           {bottomLinks.map((link) => {
@@ -106,7 +113,7 @@ export function Sidebar({ isPluginEligible }: { isPluginEligible: boolean }) {
                   )}
                 >
                   <Icon className="w-5 h-5" />
-                  {!collapsed && <span>{link.label}</span>}
+                  {!collapsed && <span>{translateDashboard(language, link.label)}</span>}
                 </div>
               </Link>
             );
@@ -114,7 +121,7 @@ export function Sidebar({ isPluginEligible }: { isPluginEligible: boolean }) {
           <Link href="/api/auth/signout">
             <div className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-white/60 hover:bg-red-500/10 hover:text-red-400 transition-all">
               <LogOut className="w-5 h-5" />
-              {!collapsed && <span>Sign Out</span>}
+              {!collapsed && <span>{translateDashboard(language, "signOut")}</span>}
             </div>
           </Link>
         </div>

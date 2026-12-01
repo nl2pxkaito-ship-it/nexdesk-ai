@@ -11,6 +11,7 @@ import {
   Check,
   Search,
   LockKeyhole,
+  ChevronDown,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -19,6 +20,8 @@ import { useChatStore, type Message } from "@/store/use-chat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
+import { translateDashboard } from "@/lib/dashboard-translations";
 
 function getTextContent(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -30,6 +33,9 @@ function getTextContent(node: ReactNode): string {
 }
 
 function CopyableCodeBlock({ children }: { children?: ReactNode }) {
+  const { language } = useDashboardLanguage();
+  const t = (key: Parameters<typeof translateDashboard>[1]) =>
+    translateDashboard(language, key);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
 
@@ -49,13 +55,13 @@ function CopyableCodeBlock({ children }: { children?: ReactNode }) {
       <div className="flex justify-end">
         <Button type="button" size="sm" variant="ghost" onClick={() => void copyCode()}>
           {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
-          {copied ? "Copié" : "Copier le code"}
+          {copied ? t("copied") : t("copyCode")}
         </Button>
       </div>
       <pre className="overflow-x-auto rounded-lg bg-black/70 p-3">{children}</pre>
       {copyError && (
         <p role="alert" className="mt-2 text-xs text-red-300">
-          Copie impossible. Sélectionne le code et copie-le manuellement.
+          {t("copyError")}
         </p>
       )}
     </div>
@@ -64,6 +70,9 @@ function CopyableCodeBlock({ children }: { children?: ReactNode }) {
 
 export default function ChatPage() {
   const { chats, activeChatId, setActiveChat, createChat, deleteChat, renameChat, toggleFavorite, addMessage, updateMessage, getActiveChat } = useChatStore();
+  const { language } = useDashboardLanguage();
+  const t = (key: Parameters<typeof translateDashboard>[1]) =>
+    translateDashboard(language, key);
   const [input, setInput] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
@@ -74,8 +83,10 @@ export default function ChatPage() {
   const [mode, setMode] = useState<"safe" | "uncensored">("safe");
   const [isPremium, setIsPremium] = useState<boolean | null>(null);
   const [premiumStatusLoading, setPremiumStatusLoading] = useState(true);
-  const [premiumStatusError, setPremiumStatusError] = useState<string | null>(null);
+  const [premiumStatusError, setPremiumStatusError] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const modelPickerRef = useRef<HTMLDivElement>(null);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const activeChat = getActiveChat();
 
   useEffect(() => {
@@ -104,9 +115,7 @@ export default function ChatPage() {
         if (active) setIsPremium(data.profile.isPremium);
       } catch {
         if (active) {
-          setPremiumStatusError(
-            "Impossible de vérifier l’accès Premium. Le mode Uncensored reste verrouillé."
-          );
+          setPremiumStatusError(true);
         }
       } finally {
         if (active) setPremiumStatusLoading(false);
@@ -117,6 +126,17 @@ export default function ChatPage() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (!modelPickerRef.current?.contains(event.target as Node)) {
+        setModelMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
   const handleSend = async () => {
@@ -176,19 +196,19 @@ export default function ChatPage() {
       <div className="w-72 border border-white/10 rounded-xl bg-white/5 backdrop-blur-xl flex flex-col overflow-hidden">
         <div className="p-3 border-b border-white/10">
           <Button onClick={() => { createChat(); }} className="w-full">
-            <Plus className="w-4 h-4 mr-2" /> New Chat
+            <Plus className="w-4 h-4 mr-2" /> {t("newChat")}
           </Button>
         </div>
         <div className="p-3 border-b border-white/10">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
-            <Input placeholder="Search chats..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+            <Input placeholder={t("searchChats")} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
           </div>
         </div>
         <div className="flex-1 overflow-y-auto scrollbar-thin p-2 space-y-3">
           {favoriteChats.length > 0 && (
             <div>
-              <div className="px-2 py-1 text-xs font-semibold text-white/40 uppercase">Favorites</div>
+              <div className="px-2 py-1 text-xs font-semibold text-white/40 uppercase">{t("favorites")}</div>
               {favoriteChats.map((chat) => (
                 <ChatItem key={chat.id} chat={chat} active={chat.id === activeChatId} onSelect={() => setActiveChat(chat.id)} onDelete={() => deleteChat(chat.id)} onToggleFav={() => toggleFavorite(chat.id)} onRename={(title: string) => renameChat(chat.id, title)} renamingId={renamingId} setRenamingId={setRenamingId} renameValue={renameValue} setRenameValue={setRenameValue} />
               ))}
@@ -196,93 +216,36 @@ export default function ChatPage() {
           )}
           {regularChats.length > 0 && (
             <div>
-              <div className="px-2 py-1 text-xs font-semibold text-white/40 uppercase">Recent</div>
+              <div className="px-2 py-1 text-xs font-semibold text-white/40 uppercase">{t("recent")}</div>
               {regularChats.map((chat) => (
                 <ChatItem key={chat.id} chat={chat} active={chat.id === activeChatId} onSelect={() => setActiveChat(chat.id)} onDelete={() => deleteChat(chat.id)} onToggleFav={() => toggleFavorite(chat.id)} onRename={(title: string) => renameChat(chat.id, title)} renamingId={renamingId} setRenamingId={setRenamingId} renameValue={renameValue} setRenameValue={setRenameValue} />
               ))}
             </div>
           )}
           {filteredChats.length === 0 && (
-            <div className="text-center text-white/40 text-sm py-8">No chats yet</div>
+            <div className="text-center text-white/40 text-sm py-8">{t("noChats")}</div>
           )}
         </div>
       </div>
 
       {/* Chat area */}
       <div className="flex-1 border border-white/10 rounded-xl bg-white/5 backdrop-blur-xl flex flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-white/50">Modèle IA</p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Choisir le modèle IA">
-              <button
-                type="button"
-                aria-pressed={mode === "safe"}
-                onClick={() => setMode("safe")}
-                className={cn(
-                  "rounded-lg border px-3 py-2 text-sm transition-colors",
-                  mode === "safe"
-                    ? "border-red-500/40 bg-red-500/15 text-white"
-                    : "border-white/10 text-white/60 hover:bg-white/5"
-                )}
-              >
-                NexDeskAI Safe
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "uncensored"}
-                aria-disabled={isPremium !== true}
-                title={isPremium === true ? undefined : "Réservé aux comptes Premium"}
-                disabled={isPremium !== true}
-                onClick={() => setMode("uncensored")}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                  mode === "uncensored"
-                    ? "border-amber-400/40 bg-amber-400/10 text-amber-100"
-                    : "border-white/10 text-white/60 hover:bg-white/5"
-                )}
-              >
-                {isPremium !== true && <LockKeyhole className="h-4 w-4" />}
-                NexDeskAI Uncensored
-              </button>
-            </div>
-            <p className="text-xs text-white/45">
-              {mode === "uncensored"
-                ? "Réponses plus directes. Les protections de sécurité restent actives."
-                : "Aide au code avec des explications et des étapes d’utilisation."}
-            </p>
-            {premiumStatusError && (
-              <p role="alert" className="text-xs text-red-300">{premiumStatusError}</p>
-            )}
-          </div>
-          {isPremium === false && (
-            <Link
-              href="/dashboard/premium"
-              className="text-sm text-amber-300 underline underline-offset-4 hover:text-amber-200"
-            >
-              Débloquer avec Premium
-            </Link>
-          )}
-          {premiumStatusLoading && (
-            <span className="text-xs text-white/40">Vérification de l’accès Premium…</span>
-          )}
-        </div>
-
         {!activeChat || activeChat.messages.length === 0 ? (
           <div className="flex-1 flex items-center justify-center p-8">
             <div className="text-center max-w-md">
               <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-red-600 to-red-900 flex items-center justify-center mb-4 shadow-lg shadow-red-500/30">
                 <span className="text-white font-bold text-2xl">N</span>
               </div>
-              <h2 className="text-2xl font-bold mb-2">How can I help you today?</h2>
+              <h2 className="text-2xl font-bold mb-2">{t("chatWelcome")}</h2>
               <p className="text-white/60 text-sm mb-6">
-                Décris le système à créer : code complet, fichiers et explications.
+                {t("chatWelcomeDescription")}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  "Créer un système Roblox en Lua",
-                  "Écrire un script Python complet",
-                  "Créer une page HTML/CSS/JavaScript",
-                  "M’aider à déboguer mon code",
+                  t("chatExampleRoblox"),
+                  t("chatExamplePython"),
+                  t("chatExampleWeb"),
+                  t("chatExampleDebug"),
                 ].map((s) => (
                   <button key={s} onClick={() => setInput(s)} className="rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-left hover:border-red-500/30 transition-all">
                     {s}
@@ -306,7 +269,7 @@ export default function ChatPage() {
                       <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)} className="w-full bg-black/50 rounded p-2 text-sm" rows={3} />
                       <div className="flex gap-2">
                         <Button size="sm" onClick={() => { updateMessage(activeChat.id, msg.id, editContent); setEditingId(null); }}><Check className="w-4 h-4" /></Button>
-                        <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button>
+                        <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>{t("cancel")}</Button>
                       </div>
                     </div>
                   ) : (
@@ -326,7 +289,7 @@ export default function ChatPage() {
                   {msg.role === "assistant" && editingId !== msg.id && (
                     <div className="flex gap-1 mt-2 pt-2 border-t border-white/10">
                       <button
-                        aria-label="Copier toute la réponse"
+                        aria-label={t("copyAnswer")}
                         onClick={() => navigator.clipboard.writeText(msg.content)}
                         className="p-1 hover:bg-white/10 rounded"
                       >
@@ -360,15 +323,119 @@ export default function ChatPage() {
         )}
 
         <div className="border-t border-white/10 p-4">
+          <div ref={modelPickerRef} className="relative mb-3">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={modelMenuOpen}
+              onClick={() => setModelMenuOpen((open) => !open)}
+              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/85 transition-colors hover:bg-white/10"
+            >
+              {mode === "safe" ? t("safeMode") : t("uncensoredMode")}
+              <ChevronDown className="h-4 w-4 text-white/50" />
+            </button>
+
+            {modelMenuOpen && (
+              <div
+                role="menu"
+                aria-label={t("chooseAiMode")}
+                className="absolute bottom-full left-0 z-30 mb-2 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[#202020] p-2 shadow-2xl"
+              >
+                <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white/45">
+                  {t("aiModels")}
+                </p>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={mode === "safe"}
+                  onClick={() => {
+                    setMode("safe");
+                    setModelMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-3 text-left hover:bg-white/5"
+                >
+                  <span>
+                    <span className="block font-medium text-white">{t("safeMode")}</span>
+                    <span className="mt-1 block text-xs text-white/55">
+                      {t("safeModeDescription")}
+                    </span>
+                  </span>
+                  {mode === "safe" && <Check className="h-4 w-4 shrink-0 text-blue-400" />}
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={mode === "uncensored"}
+                  aria-disabled={isPremium !== true}
+                  disabled={isPremium !== true}
+                  onClick={() => {
+                    setMode("uncensored");
+                    setModelMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-3 text-left hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-65"
+                >
+                  <span>
+                    <span className="flex items-center gap-2 font-medium text-white">
+                      {t("uncensoredMode")}
+                      {isPremium !== true ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/65">
+                          <LockKeyhole className="h-3 w-3" />
+                          {t("premium")}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] text-amber-200">
+                          {t("premium")}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-1 block text-xs text-white/55">
+                      {t("uncensoredModeDescription")}
+                    </span>
+                  </span>
+                  {mode === "uncensored" && (
+                    <Check className="h-4 w-4 shrink-0 text-blue-400" />
+                  )}
+                </button>
+
+                {premiumStatusLoading && (
+                  <p className="px-3 py-2 text-xs text-white/45">
+                    {t("checkingPremium")}
+                  </p>
+                )}
+                {premiumStatusError && (
+                  <p role="alert" className="px-3 py-2 text-xs text-red-300">
+                    {t("premiumCheckError")}
+                  </p>
+                )}
+                {isPremium === false && (
+                  <div className="mt-2 border-t border-white/10 px-3 pt-3">
+                    <Link
+                      href="/dashboard/premium"
+                      onClick={() => setModelMenuOpen(false)}
+                      className="text-sm text-blue-300 hover:text-blue-200"
+                    >
+                      {t("upgradePremium")}
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="flex gap-2">
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
-              placeholder="Décris ton projet en Lua, Python, JS, HTML, C++…"
+              placeholder={t("chatInputPlaceholder")}
               className="flex-1"
             />
-            <Button onClick={handleSend} disabled={!input.trim() || isStreaming}>
+            <Button
+              onClick={handleSend}
+              disabled={!input.trim() || isStreaming}
+              aria-label={t("sendMessage")}
+            >
               <Send className="w-4 h-4" />
             </Button>
           </div>
