@@ -104,12 +104,12 @@ local urlInput = makeInput(
 makeLabel("Jeton de connexion (créé dans Dashboard > Plugin)", 4)
 local tokenInput = makeInput(5, 32, plugin:GetSetting("NexDeskToken") or "", "nxd_...", false)
 
-makeLabel("Service par défaut — les éléments peuvent être répartis entre services", 6)
+makeLabel("Service par défaut — Workspace pour les bâtiments et véhicules", 6)
 local serviceInput = makeInput(
 	7,
 	32,
-	plugin:GetSetting("NexDeskTargetService") or "StarterGui",
-	"StarterGui",
+	plugin:GetSetting("NexDeskTargetService") or "Workspace",
+	"Workspace",
 	false
 )
 
@@ -118,7 +118,7 @@ local promptInput = makeInput(
 	9,
 	140,
 	"",
-	"Exemple : crée une interface sombre avec un titre et deux boutons.",
+	"Exemple : crée une maison moderne détaillée, avec intérieur, fenêtres et éclairage. Ou un châssis de voiture avec quatre roues et une VehicleSeat.",
 	true
 )
 
@@ -170,6 +170,8 @@ local allowedClasses = {
 	TrussPart = true,
 	Seat = true,
 	VehicleSeat = true,
+	WeldConstraint = true,
+	HingeConstraint = true,
 	SpawnLocation = true,
 	Attachment = true,
 	PointLight = true,
@@ -217,6 +219,8 @@ local allowedProperties = {
 	TrussPart = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true },
 	Seat = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true },
 	VehicleSeat = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true, MaxSpeed = true, Torque = true, TurnSpeed = true },
+	WeldConstraint = { Enabled = true, Part0 = true, Part1 = true },
+	HingeConstraint = { Enabled = true, Attachment0 = true, Attachment1 = true, ActuatorType = true, AngularVelocity = true, MotorMaxTorque = true, ServoMaxTorque = true, TargetAngle = true, LimitsEnabled = true, LowerAngle = true, UpperAngle = true },
 	SpawnLocation = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true, Neutral = true, Duration = true },
 	Attachment = { Position = true, Orientation = true, Axis = true, SecondaryAxis = true },
 	PointLight = { Enabled = true, Color = true, Brightness = true, Range = true, Shadows = true },
@@ -251,6 +255,7 @@ local allowedEnums = {
 	Material = true,
 	PartType = true,
 	NormalId = true,
+	ActuatorType = true,
 	Font = true,
 	AutomaticSize = true,
 	ZIndexBehavior = true,
@@ -269,12 +274,18 @@ local enumAliases = {
 	},
 }
 
-local function decodeProperty(value)
+local function decodeProperty(value, instancesById)
 	if type(value) ~= "table" then
 		return value
 	end
 
-	if value.type == "Vector2" then
+	if value.type == "NodeRef" then
+		local referencedInstance = instancesById[value.id]
+		if not referencedInstance then
+			error("Référence d’objet introuvable : " .. tostring(value.id))
+		end
+		return referencedInstance
+	elseif value.type == "Vector2" then
 		return Vector2.new(value.x, value.y)
 	elseif value.type == "Vector3" then
 		return Vector3.new(value.x, value.y, value.z)
@@ -346,7 +357,7 @@ local function createProject(project, target)
 						)
 					end
 					if property ~= "FontFace" then
-						instance[property] = decodeProperty(value)
+						instance[property] = decodeProperty(value, instancesById)
 					end
 				end
 				if node.properties and node.properties.FontFace ~= nil then
@@ -507,10 +518,9 @@ createButton.Activated:Connect(function()
 	end
 
 	setStatus(
-		("Projet « %s » créé : %d objets ajoutés à %s. Les scripts n’ont pas été exécutés."):format(
+		("Projet « %s » créé : %d objets ajoutés dans Roblox Studio. Les scripts sont insérés sans être exécutés."):format(
 			tostring(data.project.name or "NexDesk"),
-			result,
-			targetServiceName
+			result
 		),
 		false
 	)

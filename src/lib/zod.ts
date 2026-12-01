@@ -132,6 +132,7 @@ const robloxEnumTypeSchema = z.enum([
   "Material",
   "PartType",
   "NormalId",
+  "ActuatorType",
   "Font",
   "AutomaticSize",
   "ZIndexBehavior",
@@ -182,6 +183,10 @@ const robloxPropertyValueSchema = z.union([
     enumType: robloxEnumTypeSchema,
     name: z.string().regex(/^[A-Za-z][A-Za-z0-9]*$/),
   }).strict(),
+  z.object({
+    type: z.literal("NodeRef"),
+    id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
+  }).strict(),
 ]);
 
 const robloxInstanceProperties: Record<string, string[]> = {
@@ -191,6 +196,8 @@ const robloxInstanceProperties: Record<string, string[]> = {
   TrussPart: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency"],
   Seat: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency"],
   VehicleSeat: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency", "MaxSpeed", "Torque", "TurnSpeed"],
+  WeldConstraint: ["Enabled", "Part0", "Part1"],
+  HingeConstraint: ["Enabled", "Attachment0", "Attachment1", "ActuatorType", "AngularVelocity", "MotorMaxTorque", "ServoMaxTorque", "TargetAngle", "LimitsEnabled", "LowerAngle", "UpperAngle"],
   SpawnLocation: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency", "Neutral", "Duration"],
   Attachment: ["Position", "Orientation", "Axis", "SecondaryAxis"],
   PointLight: ["Enabled", "Color", "Brightness", "Range", "Shadows"],
@@ -230,6 +237,8 @@ const robloxInstanceClassNames = [
   "TrussPart",
   "Seat",
   "VehicleSeat",
+  "WeldConstraint",
+  "HingeConstraint",
   "SpawnLocation",
   "Attachment",
   "PointLight",
@@ -266,6 +275,32 @@ const robloxInstanceClassNames = [
   "StarterPlayerScripts",
   "StarterCharacterScripts",
 ] as const;
+
+const robloxBasePartClasses = [
+  "Part",
+  "WedgePart",
+  "CornerWedgePart",
+  "TrussPart",
+  "Seat",
+  "VehicleSeat",
+  "SpawnLocation",
+] as const;
+
+const robloxNodeReferenceTargets: Record<string, Record<string, readonly string[]>> = {
+  WeldConstraint: {
+    Part0: robloxBasePartClasses,
+    Part1: robloxBasePartClasses,
+  },
+  HingeConstraint: {
+    Attachment0: ["Attachment"],
+    Attachment1: ["Attachment"],
+  },
+};
+
+const robloxRequiredNodeReferences: Record<string, readonly string[]> = {
+  WeldConstraint: ["Part0", "Part1"],
+  HingeConstraint: ["Attachment0", "Attachment1"],
+};
 
 const robloxNodeBase = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
@@ -316,10 +351,14 @@ export const robloxGeneratedProjectSchema = z.object({
   nodes: z.array(robloxNodeSchema).min(1).max(150),
 }).superRefine((project, context) => {
   const knownIds = new Set<string>();
+  const previousNodes = new Map<
+    string,
+    { kind: "instance" | "script"; className?: string }
+  >();
   project.nodes.forEach((node, index) => {
     if (node.kind === "instance") {
       const allowedProperties = robloxInstanceProperties[node.className] ?? [];
-      for (const property of Object.keys(node.properties)) {
+      for (const [property, value] of Object.entries(node.properties)) {
         if (!allowedProperties.includes(property)) {
           context.addIssue({
             code: z.ZodIssueCode.custom,
@@ -342,6 +381,49 @@ export const robloxGeneratedProjectSchema = z.object({
               message: "FontFace must be a Font enum value or font name.",
             });
           }
+        }
+
+        if (
+          typeof value === "object" &&
+          value !== null &&
+          "type" in value &&
+          value.type === "NodeRef"
+        ) {
+          const targets = robloxNodeReferenceTargets[node.className]?.[property];
+          const referencedNode = previousNodes.get(value.id);
+          if (!targets) {
+            context.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["nodes", index, "properties", property],
+              message: "NodeRef is not allowed for this property",
+            });
+          } else if (
+            !referencedNode ||
+            referencedNode.kind !== "instance" ||
+            !targets.includes(referencedNode.className ?? "")
+          ) {
+            context.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["nodes", index, "properties", property],
+              message: "NodeRef must target an earlier instance of the required class",
+            });
+          }
+        }
+      }
+
+      for (const property of robloxRequiredNodeReferences[node.className] ?? []) {
+        const value = node.properties[property];
+        if (
+          typeof value !== "object" ||
+          value === null ||
+          !("type" in value) ||
+          value.type !== "NodeRef"
+        ) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["nodes", index, "properties", property],
+            message: "This constraint property must reference an earlier instance",
+          });
         }
       }
     }
@@ -368,6 +450,10 @@ export const robloxGeneratedProjectSchema = z.object({
       });
     }
     knownIds.add(node.id);
+    previousNodes.set(node.id, {
+      kind: node.kind,
+      ...(node.kind === "instance" ? { className: node.className } : {}),
+    });
   });
 });
 
