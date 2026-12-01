@@ -3,7 +3,7 @@ import { Footer } from "@/components/marketing/footer";
 import { Book, Code, MessageSquare, Settings, Shield } from "lucide-react";
 
 const sections = [
-  { icon: MessageSquare, title: "AI Chat & complete code", desc: "Ask for full projects in Lua, Python, JavaScript, HTML, C++, and more. Copy code blocks and get file placement and setup instructions." },
+  { icon: MessageSquare, title: "AI Chat & complete code", desc: "Ask for full projects in Lua, Python, JavaScript, HTML, C++, and more. Copy or download code blocks as source files, and get file placement and setup instructions." },
   { icon: Shield, title: "Safe & Premium modes", desc: "Use NexDeskAI Safe or unlock more direct responses with NexDeskAI Uncensored on Premium. Safety protections apply in both modes." },
   { icon: Code, title: "Code languages", desc: "Request complete implementations, explanations, dependencies, and instructions for running your project." },
   { icon: Settings, title: "Settings & Profile", desc: "Customize your workspace, manage notifications, and configure your account." },

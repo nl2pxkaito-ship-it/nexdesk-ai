@@ -9,7 +9,7 @@ The ultimate AI workspace for developers, creators, and teams.
 
 ##  Features
 
-- 🤖 **AI Chat** — Gemini-powered coding help with complete code, explanations, and copyable code blocks
+- 🤖 **AI Chat** — Gemini-powered coding help with complete code, explanations, and copyable/downloadable source code blocks
 - 🎨 **AI Image Generator** — Create and download images with Safe mode or Premium Uncensored mode; Gemini's safety filters remain active
 - 💻 **Multi-language coding** — Generate projects in Lua, Python, JavaScript, HTML, C++, and more
 - 🔒 **AI modes** — NexDeskAI Safe for everyone; a more direct NexDeskAI Uncensored mode for Premium, with safety protections in both

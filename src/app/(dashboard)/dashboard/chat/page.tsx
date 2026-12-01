@@ -19,6 +19,7 @@ import {
   Search,
   LockKeyhole,
   ChevronDown,
+  Download,
   ImagePlus,
   X,
 } from "lucide-react";
@@ -90,12 +91,69 @@ function getTextContent(node: ReactNode): string {
   return "";
 }
 
+function getCodeLanguage(node: ReactNode): string | null {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const language = getCodeLanguage(child);
+      if (language) return language;
+    }
+    return null;
+  }
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(node)) {
+    return null;
+  }
+
+  const match = node.props.className?.match(/(?:^|\s)language-([a-z0-9#+.-]+)/i);
+  return match?.[1]?.toLowerCase() ?? getCodeLanguage(node.props.children);
+}
+
+const codeExtensions: Record<string, string> = {
+  bash: "sh",
+  c: "c",
+  "c#": "cs",
+  cs: "cs",
+  cpp: "cpp",
+  "c++": "cpp",
+  csharp: "cs",
+  css: "css",
+  go: "go",
+  html: "html",
+  java: "java",
+  javascript: "js",
+  jsx: "jsx",
+  js: "js",
+  json: "json",
+  kotlin: "kt",
+  lua: "lua",
+  luau: "luau",
+  markdown: "md",
+  md: "md",
+  php: "php",
+  powershell: "ps1",
+  py: "py",
+  python: "py",
+  ruby: "rb",
+  rust: "rs",
+  sh: "sh",
+  shell: "sh",
+  sql: "sql",
+  swift: "swift",
+  ts: "ts",
+  tsx: "tsx",
+  typescript: "ts",
+  txt: "txt",
+  xml: "xml",
+  yaml: "yml",
+  yml: "yml",
+};
+
 function CopyableCodeBlock({ children }: { children?: ReactNode }) {
   const { language } = useDashboardLanguage();
   const t = (key: Parameters<typeof translateDashboard>[1]) =>
     translateDashboard(language, key);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const [downloadError, setDownloadError] = useState(false);
 
   async function copyCode() {
     try {
@@ -108,9 +166,34 @@ function CopyableCodeBlock({ children }: { children?: ReactNode }) {
     }
   }
 
+  function downloadCode() {
+    try {
+      const codeLanguage = getCodeLanguage(children);
+      const extension = codeLanguage ? codeExtensions[codeLanguage] ?? "txt" : "txt";
+      const blob = new Blob([getTextContent(children)], {
+        type: "text/plain;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `nexdesk-code.${extension}`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDownloadError(false);
+    } catch {
+      setDownloadError(true);
+    }
+  }
+
   return (
     <div className="my-3">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-1">
+        <Button type="button" size="sm" variant="ghost" onClick={downloadCode}>
+          <Download className="mr-2 h-4 w-4" />
+          {t("downloadCode")}
+        </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => void copyCode()}>
           {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
           {copied ? t("copied") : t("copyCode")}
@@ -120,6 +203,11 @@ function CopyableCodeBlock({ children }: { children?: ReactNode }) {
       {copyError && (
         <p role="alert" className="mt-2 text-xs text-red-300">
           {t("copyError")}
+        </p>
+      )}
+      {downloadError && (
+        <p role="alert" className="mt-2 text-xs text-red-300">
+          {t("downloadError")}
         </p>
       )}
     </div>
