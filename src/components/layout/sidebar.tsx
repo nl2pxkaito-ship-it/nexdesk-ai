@@ -16,6 +16,7 @@ import { translateDashboard } from "@/lib/dashboard-translations";
 const mainLinks = [
   { label: "dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "aiChat", href: "/dashboard/chat", icon: MessageSquare },
+  { label: "imageGenerator", href: "/dashboard/image-gen", icon: ImageIcon2 },
   { label: "workspace", href: "/dashboard/workspace", icon: FolderOpen },
   { label: "history", href: "/dashboard/history", icon: History },
   { label: "gallery", href: "/dashboard/gallery", icon: ImageIcon2 },

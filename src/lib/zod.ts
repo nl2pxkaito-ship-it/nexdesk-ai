@@ -67,6 +67,11 @@ export const imagePromptSchema = z.object({
   category: z.string().default("general"),
 });
 
+export const imageGenerationRequestSchema = z.object({
+  prompt: z.string().trim().min(3).max(1200),
+  mode: z.enum(["safe", "uncensored"]).default("safe"),
+}).strict();
+
 export const supportTicketSchema = z.object({
   subject: z.string().trim().min(5).max(120),
   message: z.string().trim().min(10).max(5000),

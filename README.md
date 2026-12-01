@@ -10,6 +10,7 @@ The ultimate AI workspace for developers, creators, and teams.
 ##  Features
 
 - 🤖 **AI Chat** — Gemini-powered coding help with complete code, explanations, and copyable code blocks
+- 🎨 **AI Image Generator** — Create and download images with Safe mode or Premium Uncensored mode; Gemini's safety filters remain active
 - 💻 **Multi-language coding** — Generate projects in Lua, Python, JavaScript, HTML, C++, and more
 - 🔒 **AI modes** — NexDeskAI Safe for everyone; a more direct NexDeskAI Uncensored mode for Premium, with safety protections in both
 -  **Dashboard** — Beautiful analytics and workspace management
@@ -72,9 +73,11 @@ DISCORD_OWNER_IDS=YOUR_DISCORD_USER_ID
 
 Enable Discord Developer Mode, right-click your account, and choose **Copy User ID**. Only this owner account can open `/dashboard/users` and grant or remove `ADMIN` and `PREMIUM` access. Support admins listed in `DISCORD_ADMIN_IDS` cannot grant roles. Premium is manual: contact `nexdeskai.support@gmail.com`, pay 1 € per month for 6 months (6 € total), then the owner grants lifetime Premium after verifying payment.
 
-### AI Chat and profile photos
+### AI chat, image generation, and profile photos
 
 AI Chat uses the server-side `GEMINI_API_KEY` and optional `GEMINI_MODEL` environment variables. It helps with legitimate coding, including Roblox projects the user owns; it does not generate cheats, exploits, backdoors, or credential theft.
+
+The image generator uses the same server-side `GEMINI_API_KEY` and optionally `GEMINI_IMAGE_MODEL` (defaults to `gemini-nano-banana-2.1`). Safe mode requests family-friendly images; Premium Uncensored mode permits more mature artistic themes, but Gemini's safety filters remain active and explicit sexual images are not supported. Generated images are returned to the browser for download and are not saved to the account.
 
 Profile photos can be uploaded as JPEG, PNG, or WebP files up to 2 MB. The private `profile-avatars` bucket is declared in `neon.ts`; run `neon deploy` against the intended Neon branch to provision it. Photos are served through an authenticated app route rather than public bucket URLs. For Vercel, add `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, and `AWS_REGION` to the Production environment using the values for that Neon branch. Keep these values private and never commit them.
 
