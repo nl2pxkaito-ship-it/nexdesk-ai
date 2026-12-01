@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Download,
   ImagePlus,
+  Menu,
   X,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
@@ -237,7 +238,34 @@ export default function ChatPage() {
   const pendingSendRef = useRef(false);
   const [selectedImage, setSelectedImage] = useState<SelectedChatImage | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [chatHistoryOpen, setChatHistoryOpen] = useState(false);
   const activeChat = getActiveChat();
+
+  useEffect(() => {
+    if (!chatHistoryOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setChatHistoryOpen(false);
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [chatHistoryOpen]);
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    const closeHistoryOnDesktop = () => {
+      if (desktopQuery.matches) setChatHistoryOpen(false);
+    };
+
+    desktopQuery.addEventListener("change", closeHistoryOnDesktop);
+    return () => desktopQuery.removeEventListener("change", closeHistoryOnDesktop);
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -401,14 +429,47 @@ export default function ChatPage() {
   const filteredChats = chats.filter((c) => c.title.toLowerCase().includes(search.toLowerCase()));
   const favoriteChats = filteredChats.filter((c) => c.favorite);
   const regularChats = filteredChats.filter((c) => !c.favorite);
+  const selectChat = (chatId: string) => {
+    setActiveChat(chatId);
+    setChatHistoryOpen(false);
+  };
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] gap-4">
+    <div className="relative flex h-[calc(100dvh-8rem)] min-w-0 gap-4">
+      {chatHistoryOpen && (
+        <button
+          type="button"
+          aria-label={t("closeMenu")}
+          className="fixed inset-0 z-[55] bg-black/70 md:hidden"
+          onClick={() => setChatHistoryOpen(false)}
+        />
+      )}
       {/* Sidebar */}
-      <div className="w-72 border border-white/10 rounded-xl bg-white/5 backdrop-blur-xl flex flex-col overflow-hidden">
-        <div className="p-3 border-b border-white/10">
-          <Button onClick={() => { createChat(); }} className="w-full">
-            <Plus className="w-4 h-4 mr-2" /> {t("newChat")}
+      <div
+        className={cn(
+          "fixed inset-y-0 left-0 z-[60] flex h-[100dvh] w-72 max-w-[85vw] shrink-0 -translate-x-full flex-col overflow-hidden rounded-r-xl border border-white/10 bg-black/95 backdrop-blur-xl transition-transform duration-300 md:static md:z-auto md:h-auto md:max-w-none md:translate-x-0 md:rounded-xl md:bg-white/5",
+          chatHistoryOpen && "translate-x-0"
+        )}
+      >
+        <div className="flex items-center gap-2 border-b border-white/10 p-3">
+          <Button
+            onClick={() => {
+              createChat();
+              setChatHistoryOpen(false);
+            }}
+            className="min-w-0 flex-1"
+          >
+            <Plus className="mr-2 h-4 w-4" /> {t("newChat")}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("closeMenu")}
+            className="shrink-0 md:hidden"
+            onClick={() => setChatHistoryOpen(false)}
+          >
+            <X className="h-4 w-4" />
           </Button>
         </div>
         <div className="p-3 border-b border-white/10">
@@ -422,7 +483,7 @@ export default function ChatPage() {
             <div>
               <div className="px-2 py-1 text-xs font-semibold text-white/40 uppercase">{t("favorites")}</div>
               {favoriteChats.map((chat) => (
-                <ChatItem key={chat.id} chat={chat} active={chat.id === activeChatId} onSelect={() => setActiveChat(chat.id)} onDelete={() => deleteChat(chat.id)} onToggleFav={() => toggleFavorite(chat.id)} onRename={(title: string) => renameChat(chat.id, title)} renamingId={renamingId} setRenamingId={setRenamingId} renameValue={renameValue} setRenameValue={setRenameValue} />
+                <ChatItem key={chat.id} chat={chat} active={chat.id === activeChatId} onSelect={() => selectChat(chat.id)} onDelete={() => deleteChat(chat.id)} onToggleFav={() => toggleFavorite(chat.id)} onRename={(title: string) => renameChat(chat.id, title)} renamingId={renamingId} setRenamingId={setRenamingId} renameValue={renameValue} setRenameValue={setRenameValue} />
               ))}
             </div>
           )}
@@ -430,7 +491,7 @@ export default function ChatPage() {
             <div>
               <div className="px-2 py-1 text-xs font-semibold text-white/40 uppercase">{t("recent")}</div>
               {regularChats.map((chat) => (
-                <ChatItem key={chat.id} chat={chat} active={chat.id === activeChatId} onSelect={() => setActiveChat(chat.id)} onDelete={() => deleteChat(chat.id)} onToggleFav={() => toggleFavorite(chat.id)} onRename={(title: string) => renameChat(chat.id, title)} renamingId={renamingId} setRenamingId={setRenamingId} renameValue={renameValue} setRenameValue={setRenameValue} />
+                <ChatItem key={chat.id} chat={chat} active={chat.id === activeChatId} onSelect={() => selectChat(chat.id)} onDelete={() => deleteChat(chat.id)} onToggleFav={() => toggleFavorite(chat.id)} onRename={(title: string) => renameChat(chat.id, title)} renamingId={renamingId} setRenamingId={setRenamingId} renameValue={renameValue} setRenameValue={setRenameValue} />
               ))}
             </div>
           )}
@@ -441,10 +502,26 @@ export default function ChatPage() {
       </div>
 
       {/* Chat area */}
-      <div className="flex-1 border border-white/10 rounded-xl bg-white/5 backdrop-blur-xl flex flex-col overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5 backdrop-blur-xl">
+        <div className="flex min-w-0 items-center gap-3 border-b border-white/10 p-2 md:hidden">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("chatHistoryMenu")}
+            title={t("chatHistoryMenu")}
+            onClick={() => setChatHistoryOpen(true)}
+            className="shrink-0"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            {activeChat?.title ?? t("newChat")}
+          </span>
+        </div>
         {!activeChat || activeChat.messages.length === 0 ? (
-          <div className="flex-1 flex items-center justify-center p-8">
-            <div className="text-center max-w-md">
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-4 sm:p-8">
+            <div className="w-full max-w-md text-center">
               <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-red-600 to-red-900 flex items-center justify-center mb-4 shadow-lg shadow-red-500/30">
                 <span className="text-white font-bold text-2xl">N</span>
               </div>
@@ -467,7 +544,7 @@ export default function ChatPage() {
             </div>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto scrollbar-thin p-6 space-y-6">
+          <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-6 space-y-6">
             {activeChat.messages.map((msg) => (
               <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}>
                 {msg.role === "assistant" && (
@@ -679,6 +756,7 @@ export default function ChatPage() {
             <Button
               type="button"
               variant="outline"
+              className="shrink-0"
               aria-label={t("chatAttachImage")}
               title={t("chatAttachImage")}
               disabled={isStreaming}
@@ -695,10 +773,11 @@ export default function ChatPage() {
               }}
               onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
               placeholder={t("chatInputPlaceholder")}
-              className="flex-1"
+              className="min-w-0 flex-1"
             />
             <Button
               onClick={handleSend}
+              className="shrink-0"
               disabled={(!input.trim() && !selectedImage) || isStreaming}
               aria-label={t("sendMessage")}
             >
