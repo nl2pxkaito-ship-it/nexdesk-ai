@@ -129,7 +129,7 @@ const robloxInstanceProperties: Record<string, string[]> = {
   TrussPart: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency"],
   Seat: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency"],
   VehicleSeat: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency", "MaxSpeed", "Torque", "TurnSpeed"],
-  SpawnLocation: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency", "Neutral"],
+  SpawnLocation: ["Anchored", "CanCollide", "CanTouch", "CanQuery", "Size", "Position", "Orientation", "Color", "Material", "Transparency", "Neutral", "Duration"],
   Attachment: ["Position", "Orientation", "Axis", "SecondaryAxis"],
   PointLight: ["Enabled", "Color", "Brightness", "Range", "Shadows"],
   SpotLight: ["Enabled", "Color", "Brightness", "Range", "Shadows", "Angle", "Face"],

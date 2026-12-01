@@ -217,7 +217,7 @@ local allowedProperties = {
 	TrussPart = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true },
 	Seat = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true },
 	VehicleSeat = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true, MaxSpeed = true, Torque = true, TurnSpeed = true },
-	SpawnLocation = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true, Neutral = true },
+	SpawnLocation = { Anchored = true, CanCollide = true, CanTouch = true, CanQuery = true, Size = true, Position = true, Orientation = true, Color = true, Material = true, Transparency = true, Neutral = true, Duration = true },
 	Attachment = { Position = true, Orientation = true, Axis = true, SecondaryAxis = true },
 	PointLight = { Enabled = true, Color = true, Brightness = true, Range = true, Shadows = true },
 	SpotLight = { Enabled = true, Color = true, Brightness = true, Range = true, Shadows = true, Angle = true, Face = true },
