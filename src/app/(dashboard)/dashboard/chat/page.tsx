@@ -36,6 +36,7 @@ import { useDashboardLanguage } from "@/components/providers/dashboard-language-
 import { translateDashboard } from "@/lib/dashboard-translations";
 import { buildChatContext } from "@/lib/chat-history";
 import { MAX_CHAT_USER_MESSAGE_CHARS } from "@/lib/chat-limits";
+import { createProjectZip, extractProjectFiles } from "@/lib/project-archive";
 
 const MAX_CHAT_IMAGE_BYTES = 3_000_000;
 type ChatImageMimeType = "image/jpeg" | "image/png" | "image/webp";
@@ -107,6 +108,18 @@ function getCodeLanguage(node: ReactNode): string | null {
 
   const match = node.props.className?.match(/(?:^|\s)language-([a-z0-9#+.-]+)/i);
   return match?.[1]?.toLowerCase() ?? getCodeLanguage(node.props.children);
+}
+
+function getChatFilename(title: string): string {
+  return (
+    title
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || "nexdesk-reponse"
+  );
 }
 
 const codeExtensions: Record<string, string> = {
@@ -224,6 +237,7 @@ export default function ChatPage() {
   const [input, setInput] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
   const [downloadAnswerErrorId, setDownloadAnswerErrorId] = useState<string | null>(null);
+  const [downloadProjectErrorId, setDownloadProjectErrorId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -548,8 +562,21 @@ export default function ChatPage() {
           </div>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-6 space-y-6">
-            {activeChat.messages.map((msg) => (
-              <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}>
+            {activeChat.messages.map((msg, messageIndex) => {
+              const hasPreviousAssistantCode = activeChat.messages
+                .slice(0, messageIndex)
+                .some(
+                  (previousMessage) =>
+                    previousMessage.role === "assistant" &&
+                    previousMessage.content.includes("```")
+                );
+              const projectFiles =
+                msg.role === "assistant" && !hasPreviousAssistantCode
+                  ? extractProjectFiles(msg.content)
+                  : [];
+
+              return (
+                <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}>
                 {msg.role === "assistant" && (
                   <LogoMark
                     size={32}
@@ -588,7 +615,7 @@ export default function ChatPage() {
                   )}
                   {msg.role === "assistant" && editingId !== msg.id && (
                     <>
-                      <div className="mt-2 flex gap-1 border-t border-white/10 pt-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-white/10 pt-2">
                         <button
                           aria-label={t("copyAnswer")}
                           onClick={() => navigator.clipboard.writeText(msg.content)}
@@ -604,13 +631,7 @@ export default function ChatPage() {
                           onClick={() => {
                             try {
                               const filename =
-                                activeChat.title
-                                  .normalize("NFKD")
-                                  .replace(/[\u0300-\u036f]/g, "")
-                                  .toLowerCase()
-                                  .replace(/[^a-z0-9]+/g, "-")
-                                  .replace(/^-|-$/g, "")
-                                  .slice(0, 60) || "nexdesk-reponse";
+                                getChatFilename(activeChat.title);
                               const blob = new Blob([msg.content], {
                                 type: "text/markdown;charset=utf-8",
                               });
@@ -640,10 +661,44 @@ export default function ChatPage() {
                         >
                           <Edit3 className="h-4 w-4 text-white/60" />
                         </button>
+                        {projectFiles.length > 0 && (
+                          <button
+                            type="button"
+                            aria-label={t("downloadProjectZip")}
+                            title={t("downloadProjectZip")}
+                            onClick={() => {
+                              try {
+                                const blob = createProjectZip(projectFiles);
+                                const url = URL.createObjectURL(blob);
+                                const link = document.createElement("a");
+                                link.href = url;
+                                link.download = `${getChatFilename(activeChat.title)}.zip`;
+                                document.body.append(link);
+                                link.click();
+                                link.remove();
+                                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                                setDownloadProjectErrorId(null);
+                              } catch {
+                                setDownloadProjectErrorId(msg.id);
+                              }
+                            }}
+                            className="flex items-center rounded px-2 py-1 hover:bg-white/10"
+                          >
+                            <Download className="h-4 w-4 text-red-300" />
+                            <span className="ml-1 text-[10px] font-semibold text-red-300">
+                              ZIP
+                            </span>
+                          </button>
+                        )}
                       </div>
                       {downloadAnswerErrorId === msg.id && (
                         <p role="alert" className="mt-2 text-xs text-red-300">
                           {t("downloadAnswerError")}
+                        </p>
+                      )}
+                      {downloadProjectErrorId === msg.id && (
+                        <p role="alert" className="mt-2 text-xs text-red-300">
+                          {t("downloadProjectZipError")}
                         </p>
                       )}
                     </>
@@ -652,8 +707,9 @@ export default function ChatPage() {
                 {msg.role === "user" && (
                   <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center flex-shrink-0">U</div>
                 )}
-              </motion.div>
-            ))}
+                </motion.div>
+              );
+            })}
             {isStreaming && (
               <div className="flex gap-3">
                 <LogoMark

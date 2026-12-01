@@ -9,7 +9,7 @@ const systemInstruction = `You are NexDesk AI, a helpful coding assistant. Answe
 
 Help with legitimate development, including Roblox experiences the user owns or is authorized to build. Do not provide cheats, exploit scripts, unauthorized game manipulation, backdoors, credential theft, malware, or instructions to evade security controls. If asked for those, briefly refuse that part and offer a safe alternative. Never claim code was run or tested unless it actually was.`;
 
-const codingInstructions = `For coding requests, provide a complete, runnable implementation in the requested language rather than a sketch. Do not omit sections with ellipses or placeholders, and ensure every described button, event, and function has working behavior. For website requests without a specified framework, prefer one self-contained index.html with inline CSS and JavaScript so the entire site can be saved and opened as a single file; avoid external dependencies unless they are essential. If the user requests a framework or a multi-file project, follow that stack, give each exact file path and its full contents in a separate Markdown code block, then explain required dependencies and how to run it. State assumptions and ask a concise clarifying question only when essential details are missing. Never claim code was run or tested unless it actually was.`;
+const codingInstructions = `For coding requests, provide a complete, runnable implementation in the requested language rather than a sketch. Do not omit sections with ellipses or placeholders, and ensure every described button, event, and function has working behavior. For website requests without a specified framework, prefer one self-contained index.html with inline CSS and JavaScript so the entire site can be saved and opened as a single file; avoid external dependencies unless they are essential. If the user requests a framework or a multi-file project, follow that stack. For every new project, format each file as a heading exactly like "### File: relative/path.ext" immediately followed by a fenced code block containing its complete contents; never use absolute paths. If the latest user request is a follow-up to code you already provided, output only the complete contents of files that need to be added or changed, each with its exact path in that format; do not repeat unchanged files or the whole project. For follow-up changes, keep the response focused on the code to replace/add and a brief note only if necessary. Explain dependencies and run instructions for new projects. State assumptions and ask a concise clarifying question only when essential details are missing. Never claim code was run or tested unless it actually was.`;
 const safetyInstructions = `Help only with legitimate development, including Roblox experiences the user owns or is authorized to build. Do not provide cheats, exploit scripts, unauthorized game manipulation, backdoors, credential theft, malware, or instructions to evade security controls. If asked for those, briefly refuse that part and offer a safe alternative.`;
 const systemInstructions = {
   safe: `${systemInstruction} ${codingInstructions}`,
@@ -73,6 +73,12 @@ export async function POST(request: NextRequest) {
 
   const messages = requestMessages.slice(-12);
   while (messages[0]?.role === "assistant") messages.shift();
+  const previousAssistantHasCode = messages
+    .slice(0, -1)
+    .some((message) => message.role === "assistant" && message.content.includes("```"));
+  const responseInstructions = previousAssistantHasCode
+    ? `${systemInstructions[mode]} When the latest request asks to extend, fix, or debug code from earlier in this conversation, return only complete contents for the files that must change, using the exact "### File: relative/path.ext" heading and a fenced code block for each. Do not repeat unchanged files or the full project. If the latest request is unrelated to that code, answer it normally.`
+    : systemInstructions[mode];
 
   let providerResponse: Response;
   try {
@@ -85,7 +91,7 @@ export async function POST(request: NextRequest) {
           "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemInstructions[mode] }] },
+          systemInstruction: { parts: [{ text: responseInstructions }] },
           contents: messages.map((message, index) => ({
             role: message.role === "assistant" ? "model" : "user",
             parts: [
