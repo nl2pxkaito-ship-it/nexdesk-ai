@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { Bell, Search, Sun, Moon, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,7 +7,13 @@ import { useSidebar } from "@/store/use-sidebar";
 import { useTheme } from "@/store/use-theme";
 import { useEffect, useState } from "react";
 
-export function Topbar() {
+export function Topbar({
+  profileImage,
+  profileName,
+}: {
+  profileImage: string | null;
+  profileName: string | null;
+}) {
   const { toggle } = useSidebar();
   const { theme, toggleTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -35,8 +42,19 @@ export function Topbar() {
           <Bell className="w-5 h-5" />
           <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500 animate-pulse" />
         </Button>
-        <div className="ml-2 w-9 h-9 rounded-full bg-gradient-to-br from-red-500 to-red-900 flex items-center justify-center text-white font-semibold text-sm shadow-lg shadow-red-500/30">
-          U
+        <div className="ml-2 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-red-500 to-red-900 text-sm font-semibold text-white shadow-lg shadow-red-500/30">
+          {profileImage ? (
+            <Image
+              src={profileImage}
+              alt={`Photo de profil de ${profileName ?? "l’utilisateur"}`}
+              width={36}
+              height={36}
+              unoptimized
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            profileName?.trim().charAt(0).toUpperCase() || "U"
+          )}
         </div>
       </div>
     </header>

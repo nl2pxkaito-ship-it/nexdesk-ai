@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import {
   LayoutDashboard, MessageSquare, ImageIcon, Code2, History,
   Image as ImageIcon2, LayoutTemplate, Settings, User, FolderOpen,
-  Bell, LifeBuoy, LogOut, Puzzle, Zap
+  Bell, LifeBuoy, LogOut, Puzzle, Zap, Crown
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/store/use-sidebar";
@@ -20,6 +20,7 @@ const mainLinks = [
   { label: "History", href: "/dashboard/history", icon: History },
   { label: "Gallery", href: "/dashboard/gallery", icon: ImageIcon2 },
   { label: "Templates", href: "/dashboard/templates", icon: LayoutTemplate },
+  { label: "Premium", href: "/dashboard/premium", icon: Crown },
 ];
 
 const bottomLinks = [

@@ -1,7 +1,9 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Send, Plus, Trash2, Star, Copy, Edit3, Check, Image as ImageIcon, MoreVertical, Search } from "lucide-react";
+import { motion } from "framer-motion";
+import { Send, Plus, Trash2, Star, Copy, Edit3, Check, Image as ImageIcon, Search } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
 import { useChatStore, type Message } from "@/store/use-chat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,38 +31,50 @@ export default function ChatPage() {
     }
   }, []);
 
-  const handleSend = () => {
-    if (!input.trim() || isStreaming) return;
+  const handleSend = async () => {
+    const prompt = input.trim();
+    if (!prompt || isStreaming) return;
+
+    const previousMessages = activeChat?.messages ?? [];
     let chatId = activeChatId;
     if (!chatId) {
       chatId = createChat();
       setActiveChat(chatId);
     }
-    const userMsg: Message = { id: Math.random().toString(36).substring(2), role: "user", content: input, createdAt: new Date().toISOString() };
+    const userMsg: Message = { id: Math.random().toString(36).substring(2), role: "user", content: prompt, createdAt: new Date().toISOString() };
     addMessage(chatId, userMsg);
     setInput("");
     setIsStreaming(true);
 
-    // Simulated streaming response
-    const responses = [
-      "Hello! I'm NexDesk AI, your intelligent assistant. How can I help you today?",
-      "That's a great question! Let me think about it...\n\nBased on my analysis, here are the key points:\n\n1. **First consideration** - This is important\n2. **Second point** - Also relevant\n3. **Final thought** - The conclusion\n\n```lua\nlocal function example()\n    print('Hello from NexDesk!')\n    return true\nend\n```\n\nWould you like me to elaborate on any of these points?",
-      "I understand what you're looking for. Here's a comprehensive answer:\n\nThe solution involves several steps:\n- Initialize the system\n- Configure parameters\n- Execute the main logic\n- Handle edge cases\n\nLet me know if you need more details!",
-    ];
-    const response = responses[Math.floor(Math.random() * responses.length)];
     const assistantMsg: Message = { id: Math.random().toString(36).substring(2), role: "assistant", content: "", createdAt: new Date().toISOString() };
     addMessage(chatId, assistantMsg);
 
-    let i = 0;
-    const interval = setInterval(() => {
-      if (i < response.length) {
-        updateMessage(chatId!, assistantMsg.id, response.substring(0, i + 1));
-        i++;
-      } else {
-        clearInterval(interval);
-        setIsStreaming(false);
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: [
+            ...previousMessages
+              .filter((message) => message.content.trim())
+              .map(({ role, content }) => ({ role, content })),
+            { role: "user", content: prompt },
+          ].slice(-20),
+        }),
+      });
+      const data = (await response.json()) as { reply?: unknown; error?: unknown };
+      if (!response.ok || typeof data.reply !== "string") {
+        throw new Error(
+          typeof data.error === "string" ? data.error : "NexDesk AI n’a pas pu répondre."
+        );
       }
-    }, 15);
+      updateMessage(chatId, assistantMsg.id, data.reply);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Une erreur est survenue.";
+      updateMessage(chatId, assistantMsg.id, `Erreur : ${message}`);
+    } finally {
+      setIsStreaming(false);
+    }
   };
 
   const filteredChats = chats.filter((c) => c.title.toLowerCase().includes(search.toLowerCase()));
@@ -143,7 +157,13 @@ export default function ChatPage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="text-sm whitespace-pre-wrap">{msg.content}</div>
+                    <div className="break-words text-sm [&_a]:text-red-300 [&_a]:underline [&_code]:rounded [&_code]:bg-black/40 [&_code]:px-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-3 [&_p:last-child]:mb-0 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-black/70 [&_pre]:p-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5">
+                      {msg.role === "assistant" ? (
+                        <ReactMarkdown rehypePlugins={[rehypeHighlight]}>{msg.content}</ReactMarkdown>
+                      ) : (
+                        msg.content
+                      )}
+                    </div>
                   )}
                   {msg.role === "assistant" && editingId !== msg.id && (
                     <div className="flex gap-1 mt-2 pt-2 border-t border-white/10">

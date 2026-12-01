@@ -21,6 +21,34 @@ export const chatMessageSchema = z.object({
   content: z.string().min(1, "Message cannot be empty"),
 });
 
+export const aiChatRequestSchema = z.object({
+  messages: z.array(
+    z.object({
+      role: z.enum(["user", "assistant"]),
+      content: z.string().trim().min(1).max(4000),
+    }).strict()
+  ).min(1).max(20),
+}).superRefine(({ messages }, context) => {
+  if (messages[messages.length - 1]?.role !== "user") {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["messages"],
+      message: "The latest chat message must be from the user.",
+    });
+  }
+  if (messages.reduce((total, message) => total + message.content.length, 0) > 16000) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["messages"],
+      message: "Chat history is too long.",
+    });
+  }
+});
+
+export const profileUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(60),
+}).strict();
+
 export const imagePromptSchema = z.object({
   prompt: z.string().min(3, "Prompt must be at least 3 characters"),
   category: z.string().default("general"),

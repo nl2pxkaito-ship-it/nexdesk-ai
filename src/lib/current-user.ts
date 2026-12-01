@@ -14,6 +14,7 @@ export async function getCurrentUser() {
       id: true,
       name: true,
       email: true,
+      image: true,
       role: true,
       plan: true,
       accounts: {
@@ -29,8 +30,13 @@ export async function getCurrentUser() {
     id: user.id,
     name: user.name,
     email: user.email,
+    image: user.image,
     role: user.role,
     plan: user.plan,
     ...getUserAccess(user),
   };
+}
+
+export function getProfileImageUrl(image: string | null) {
+  return image?.startsWith("neon-avatar:profile-avatars/") ? "/api/profile/avatar" : image;
 }
