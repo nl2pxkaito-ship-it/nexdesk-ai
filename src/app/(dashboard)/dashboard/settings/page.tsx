@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { Bell, Globe, Moon, Shield, Sun, Trash2 } from "lucide-react";
+import { Bell, Globe, Image as ImageIcon, Moon, Shield, Sun, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RobloxPluginSettings } from "@/components/dashboard/roblox-plugin-settings";
 import { useTheme } from "@/store/use-theme";
@@ -18,6 +20,7 @@ type Settings = {
   theme: "dark" | "light";
   emailNotif: boolean;
   pushNotif: boolean;
+  hasBackground: boolean;
 };
 
 export default function SettingsPage() {
@@ -30,8 +33,13 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [languageSaving, setLanguageSaving] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
+  const [backgroundWorking, setBackgroundWorking] = useState(false);
+  const [backgroundError, setBackgroundError] = useState<string | null>(null);
+  const [backgroundNotice, setBackgroundNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const backgroundInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -41,6 +49,7 @@ export default function SettingsPage() {
         const response = await fetch("/api/settings", { cache: "no-store" });
         const data = (await response.json()) as {
           settings?: Settings;
+          isPremium?: boolean;
           error?: unknown;
         };
         if (!response.ok || !data.settings) {
@@ -53,6 +62,7 @@ export default function SettingsPage() {
           setSavedSettings(data.settings);
           setTheme(data.settings.theme);
           setLanguage(getDashboardLanguage(data.settings.language));
+          setIsPremium(data.isPremium === true);
         }
       } catch (caught) {
         if (active) {
@@ -150,6 +160,65 @@ export default function SettingsPage() {
     }
   }
 
+  async function uploadBackground(file: File) {
+    setBackgroundWorking(true);
+    setBackgroundError(null);
+    setBackgroundNotice(null);
+
+    try {
+      const formData = new FormData();
+      formData.set("file", file);
+      const response = await fetch("/api/profile/background", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await response.json()) as {
+        hasBackground?: boolean;
+        error?: unknown;
+        warning?: string;
+      };
+      if (!response.ok || !data.hasBackground) {
+        throw new Error(getErrorMessage(data.error, t("backgroundUploadError")));
+      }
+
+      setSettings((current) => current && { ...current, hasBackground: true });
+      setSavedSettings((current) => current && { ...current, hasBackground: true });
+      window.dispatchEvent(new CustomEvent("background-image-updated", { detail: true }));
+      setBackgroundNotice(data.warning ?? t("backgroundUpdated"));
+    } catch (caught) {
+      setBackgroundError(caught instanceof Error ? caught.message : t("backgroundUploadError"));
+    } finally {
+      setBackgroundWorking(false);
+    }
+  }
+
+  async function removeBackground() {
+    setBackgroundWorking(true);
+    setBackgroundError(null);
+    setBackgroundNotice(null);
+
+    try {
+      const response = await fetch("/api/profile/background", { method: "DELETE" });
+      const data = (await response.json()) as {
+        hasBackground?: boolean;
+        error?: unknown;
+        warning?: string;
+      };
+      if (!response.ok || data.hasBackground !== false) {
+        throw new Error(getErrorMessage(data.error, t("backgroundRemoveError")));
+      }
+
+      setSettings((current) => current && { ...current, hasBackground: false });
+      setSavedSettings((current) => current && { ...current, hasBackground: false });
+      window.dispatchEvent(new CustomEvent("background-image-updated", { detail: false }));
+      setBackgroundNotice(data.warning ?? t("backgroundRemoved"));
+    } catch (caught) {
+      setBackgroundError(caught instanceof Error ? caught.message : t("backgroundRemoveError"));
+    } finally {
+      setBackgroundWorking(false);
+    }
+  }
+
   const hasChanges =
     settings !== null &&
     savedSettings !== null &&
@@ -189,6 +258,78 @@ export default function SettingsPage() {
                 )}
                 {settings?.theme === "dark" ? t("lightMode") : t("darkMode")}
               </Button>
+            </SettingCard>
+
+            <SettingCard
+              icon={<ImageIcon className="h-5 w-5" />}
+              title={t("backgroundTitle")}
+              desc={t("backgroundDescription")}
+            >
+              <div className="w-full space-y-3 md:max-w-sm">
+                {settings?.hasBackground && (
+                  <Image
+                    src="/api/profile/background"
+                    alt={t("backgroundTitle")}
+                    width={800}
+                    height={450}
+                    unoptimized
+                    className="max-h-40 w-full rounded-lg object-cover"
+                  />
+                )}
+                {isPremium ? (
+                  <>
+                    <input
+                      ref={backgroundInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={backgroundWorking}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (file) void uploadBackground(file);
+                      }}
+                    />
+                    <Button
+                      variant="outline"
+                      disabled={backgroundWorking}
+                      onClick={() => backgroundInputRef.current?.click()}
+                    >
+                      {backgroundWorking ? t("backgroundUploading") : t("backgroundUpload")}
+                    </Button>
+                    <p className="text-xs text-white/50">{t("backgroundFileHint")}</p>
+                  </>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-sm text-white/60">{t("backgroundPremiumRequired")}</p>
+                    <Link
+                      href="/dashboard/premium"
+                      className="inline-flex text-sm font-medium text-red-400 hover:text-red-300"
+                    >
+                      {t("upgradePremium")}
+                    </Link>
+                  </div>
+                )}
+                {settings?.hasBackground && (
+                  <Button
+                    variant="outline"
+                    disabled={backgroundWorking}
+                    onClick={() => void removeBackground()}
+                  >
+                    {backgroundWorking ? t("backgroundRemoving") : t("backgroundRemove")}
+                  </Button>
+                )}
+                {backgroundError && (
+                  <p role="alert" className="text-sm text-red-400">
+                    {backgroundError}
+                  </p>
+                )}
+                {backgroundNotice && (
+                  <p role="status" className="text-sm text-green-400">
+                    {backgroundNotice}
+                  </p>
+                )}
+              </div>
             </SettingCard>
 
             <SettingCard

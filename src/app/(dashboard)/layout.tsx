@@ -8,7 +8,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const settings = user
     ? await prisma.settings.findUnique({
         where: { userId: user.id },
-        select: { language: true },
+        select: { language: true, theme: true, backgroundImage: true },
       })
     : null;
 
@@ -19,6 +19,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
       profileImage={getProfileImageUrl(user?.image ?? null)}
       profileName={user?.name ?? null}
       initialLanguage={getDashboardLanguage(settings?.language)}
+      initialTheme={settings?.theme === "light" ? "light" : "dark"}
+      initialHasBackground={Boolean(settings?.backgroundImage)}
     >
       {children}
     </DashboardLayout>

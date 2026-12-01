@@ -2,76 +2,28 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
-  S3Client,
 } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
+import {
+  getProfileImageStorage,
+  getProfileImageType,
+  isProfileImageContentType,
+  PROFILE_IMAGE_BUCKET,
+  PROFILE_IMAGE_FORMATS,
+} from "@/lib/profile-image-storage";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-const bucket = "profile-avatars";
+const bucket = PROFILE_IMAGE_BUCKET;
 const maxAvatarBytes = 2 * 1024 * 1024;
-const imageFormats = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-} as const;
-
-function getImageType(bytes: Uint8Array): keyof typeof imageFormats | null {
-  const isPng =
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47 &&
-    bytes[4] === 0x0d &&
-    bytes[5] === 0x0a &&
-    bytes[6] === 0x1a &&
-    bytes[7] === 0x0a;
-  if (isPng) return "image/png";
-
-  const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  if (isJpeg) return "image/jpeg";
-
-  const isWebp =
-    bytes.length >= 12 &&
-    String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
-    String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
-  if (isWebp) return "image/webp";
-
-  return null;
-}
-
-function getStorageConfig() {
-  const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
-  const endpoint = process.env.AWS_ENDPOINT_URL_S3;
-  const region = process.env.AWS_REGION;
-
-  if (!accessKeyId || !secretAccessKey || !endpoint || !region) return null;
-
-  return {
-    client: new S3Client({
-      region,
-      endpoint: endpoint.replace(/\/+$/, ""),
-      credentials: { accessKeyId, secretAccessKey },
-      forcePathStyle: true,
-    }),
-  };
-}
 
 function getOwnedAvatarKey(image: string | null, userId: string) {
   const imagePrefix = `neon-avatar:${bucket}/${userId}/`;
   if (!image?.startsWith(imagePrefix)) return null;
   return image.slice("neon-avatar:".length);
-}
-
-function isImageContentType(
-  contentType: string | undefined
-): contentType is keyof typeof imageFormats {
-  return contentType === "image/jpeg" || contentType === "image/png" || contentType === "image/webp";
 }
 
 export async function GET() {
@@ -85,7 +37,7 @@ export async function GET() {
     return NextResponse.json({ error: "Aucune photo de profil enregistrée." }, { status: 404 });
   }
 
-  const storage = getStorageConfig();
+  const storage = getProfileImageStorage();
   if (!storage) {
     return NextResponse.json({ error: "Le stockage des photos n’est pas configuré." }, { status: 503 });
   }
@@ -93,7 +45,7 @@ export async function GET() {
   try {
     const object = await storage.client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
     const bytes = await object.Body?.transformToByteArray();
-    if (!bytes || !isImageContentType(object.ContentType)) {
+    if (!bytes || !isProfileImageContentType(object.ContentType)) {
       return NextResponse.json({ error: "La photo enregistrée est indisponible." }, { status: 404 });
     }
 
@@ -140,7 +92,7 @@ export async function POST(request: NextRequest) {
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const contentType = getImageType(bytes);
+  const contentType = getProfileImageType(bytes);
   if (!contentType) {
     return NextResponse.json(
       { error: "Formats acceptés : JPEG, PNG ou WebP." },
@@ -148,7 +100,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const storage = getStorageConfig();
+  const storage = getProfileImageStorage();
   if (!storage) {
     return NextResponse.json(
       {
@@ -160,7 +112,7 @@ export async function POST(request: NextRequest) {
   }
 
   const oldKey = getOwnedAvatarKey(user.image, user.id);
-  const key = `${bucket}/${user.id}/${randomUUID()}.${imageFormats[contentType]}`;
+  const key = `${bucket}/${user.id}/${randomUUID()}.${PROFILE_IMAGE_FORMATS[contentType]}`;
   const image = `neon-avatar:${key}`;
   let uploaded = false;
   let cleanupWarning = false;

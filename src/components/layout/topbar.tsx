@@ -18,12 +18,40 @@ export function Topbar({
   profileName: string | null;
 }) {
   const { toggle } = useSidebar();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { language } = useDashboardLanguage();
   const [mounted, setMounted] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [themeSaving, setThemeSaving] = useState(false);
+  const [themeError, setThemeError] = useState<string | null>(null);
 
   useEffect(() => setMounted(true), []);
+
+  async function changeTheme() {
+    if (themeSaving) return;
+    const previousTheme = theme;
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    setThemeSaving(true);
+    setThemeError(null);
+
+    try {
+      const response = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ theme: nextTheme }),
+      });
+      const data = (await response.json()) as { error?: unknown };
+      if (!response.ok) {
+        throw new Error(typeof data.error === "string" ? data.error : translateDashboard(language, "saveThemeError"));
+      }
+    } catch (caught) {
+      setTheme(previousTheme);
+      setThemeError(caught instanceof Error ? caught.message : translateDashboard(language, "saveThemeError"));
+    } finally {
+      setThemeSaving(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -73,9 +101,14 @@ export function Topbar({
 
       <div className="flex items-center gap-2">
         {mounted && (
-          <Button variant="ghost" size="icon" onClick={toggleTheme}>
+          <Button variant="ghost" size="icon" onClick={() => void changeTheme()} disabled={themeSaving} aria-label={translateDashboard(language, theme === "dark" ? "lightMode" : "darkMode")}>
             {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </Button>
+        )}
+        {themeError && (
+          <p role="alert" className="max-w-40 text-xs text-red-400">
+            {themeError}
+          </p>
         )}
         <Link
           href="/dashboard/notifications"

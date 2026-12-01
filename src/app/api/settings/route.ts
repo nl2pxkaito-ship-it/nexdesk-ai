@@ -8,7 +8,13 @@ const settingsSelect = {
   theme: true,
   emailNotif: true,
   pushNotif: true,
+  backgroundImage: true,
 } as const;
+
+function serializeSettings<T extends { backgroundImage: string | null }>(settings: T) {
+  const { backgroundImage, ...publicSettings } = settings;
+  return { ...publicSettings, hasBackground: Boolean(backgroundImage) };
+}
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -23,7 +29,10 @@ export async function GET() {
     select: settingsSelect,
   });
 
-  return NextResponse.json({ settings });
+  return NextResponse.json({
+    settings: serializeSettings(settings),
+    isPremium: user.isPremium,
+  });
 }
 
 export async function PUT(request: NextRequest) {
@@ -51,7 +60,10 @@ export async function PUT(request: NextRequest) {
     select: settingsSelect,
   });
 
-  return NextResponse.json({ settings });
+  return NextResponse.json({
+    settings: serializeSettings(settings),
+    isPremium: user.isPremium,
+  });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -67,21 +79,43 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const parsed = userSettingsSchema.shape.language.safeParse(
-    typeof body === "object" && body !== null && "language" in body
-      ? body.language
-      : undefined
-  );
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return NextResponse.json({ error: "Invalid settings update" }, { status: 400 });
+  }
+  const bodyRecord = body as Record<string, unknown>;
+  const hasLanguage = Object.prototype.hasOwnProperty.call(bodyRecord, "language");
+  const hasTheme = Object.prototype.hasOwnProperty.call(bodyRecord, "theme");
+  if (Object.keys(bodyRecord).length !== 1 || hasLanguage === hasTheme) {
+    return NextResponse.json({ error: "Invalid settings update" }, { status: 400 });
   }
 
-  const settings = await prisma.settings.upsert({
-    where: { userId: user.id },
-    create: { userId: user.id, language: parsed.data },
-    update: { language: parsed.data },
-    select: settingsSelect,
-  });
+  let settings;
+  if (hasLanguage) {
+    const parsed = userSettingsSchema.shape.language.safeParse(bodyRecord.language);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+    }
+    settings = await prisma.settings.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, language: parsed.data },
+      update: { language: parsed.data },
+      select: settingsSelect,
+    });
+  } else {
+    const parsed = userSettingsSchema.shape.theme.safeParse(bodyRecord.theme);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+    }
+    settings = await prisma.settings.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, theme: parsed.data },
+      update: { theme: parsed.data },
+      select: settingsSelect,
+    });
+  }
 
-  return NextResponse.json({ settings });
+  return NextResponse.json({
+    settings: serializeSettings(settings),
+    isPremium: user.isPremium,
+  });
 }
