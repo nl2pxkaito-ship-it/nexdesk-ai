@@ -37,3 +37,23 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 
   return NextResponse.json({ ticket });
 }
+
+export async function DELETE(_request: NextRequest, { params }: RouteContext) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  const { ticketId } = await params;
+  const result = await prisma.supportTicket.deleteMany({
+    where: user.isAdmin
+      ? { id: ticketId }
+      : { id: ticketId, userId: user.id },
+  });
+
+  if (result.count === 0) {
+    return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ success: true });
+}

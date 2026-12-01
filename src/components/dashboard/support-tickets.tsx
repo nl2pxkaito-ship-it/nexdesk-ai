@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { LifeBuoy, MessageSquare, Send, Ticket, UserRound } from "lucide-react";
+import { LifeBuoy, MessageSquare, Send, Ticket, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 
 type TicketStatus = "OPEN" | "IN_PROGRESS" | "CLOSED";
+type TicketPriority = "CAN_WAIT" | "NOT_TOO_URGENT" | "URGENT";
 
 interface TicketMessage {
   id: string;
@@ -25,6 +26,7 @@ interface SupportTicket {
   id: string;
   subject: string;
   status: TicketStatus;
+  priority: TicketPriority;
   createdAt: string;
   updatedAt: string;
   user: { id: string; name: string | null; email: string | null };
@@ -51,10 +53,16 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
     IN_PROGRESS: t("ticketStatusInProgress"),
     CLOSED: t("ticketStatusClosed"),
   };
+  const priorityLabels: Record<TicketPriority, string> = {
+    CAN_WAIT: t("ticketPriorityCanWait"),
+    NOT_TOO_URGENT: t("ticketPriorityNotTooUrgent"),
+    URGENT: t("ticketPriorityUrgent"),
+  };
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [subject, setSubject] = useState("");
   const [newMessage, setNewMessage] = useState("");
+  const [priority, setPriority] = useState<TicketPriority>("NOT_TOO_URGENT");
   const [reply, setReply] = useState("");
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
@@ -97,12 +105,13 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
       const response = await fetch("/api/support/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, message: newMessage }),
+        body: JSON.stringify({ subject, message: newMessage, priority }),
       });
       if (!response.ok) throw new Error(t("supportCreateError"));
       const data = (await response.json()) as { ticket: { id: string } };
       setSubject("");
       setNewMessage("");
+      setPriority("NOT_TOO_URGENT");
       setSelectedId(data.ticket.id);
       await loadTickets();
       setSelectedId(data.ticket.id);
@@ -172,6 +181,11 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
           body: JSON.stringify({ content: reply }),
         }
       );
+      if (response.status === 409) {
+        setReply("");
+        await loadTickets();
+        return;
+      }
       if (!response.ok) throw new Error(t("supportReplyError"));
       setReply("");
       await loadTickets();
@@ -198,6 +212,25 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
       setSelectedId(selectedTicket.id);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t("supportStatusError"));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function deleteTicket() {
+    if (!selectedTicket || !window.confirm(t("supportDeleteConfirm"))) return;
+
+    setWorking(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/support/tickets/${selectedTicket.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error(t("supportDeleteError"));
+      setSelectedId(null);
+      await loadTickets();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("supportDeleteError"));
     } finally {
       setWorking(false);
     }
@@ -259,6 +292,19 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
               rows={4}
               className="w-full resize-y rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-sm text-white placeholder:text-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
             />
+            <label className="block space-y-1.5 text-sm">
+              <span className="text-white/70">{t("ticketPriorityLabel")}</span>
+              <select
+                aria-label={t("ticketPriorityLabel")}
+                value={priority}
+                onChange={(event) => setPriority(event.target.value as TicketPriority)}
+                className="w-full rounded-lg border border-white/10 bg-black px-3 py-2 text-sm text-white"
+              >
+                <option value="CAN_WAIT">{priorityLabels.CAN_WAIT}</option>
+                <option value="NOT_TOO_URGENT">{priorityLabels.NOT_TOO_URGENT}</option>
+                <option value="URGENT">{priorityLabels.URGENT}</option>
+              </select>
+            </label>
             <Button
               type="button"
               variant="outline"
@@ -312,9 +358,18 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
                   >
                     <span className="block truncate text-sm font-medium">{ticket.subject}</span>
                     <span className="mt-1 flex items-center justify-between gap-2 text-xs text-white/50">
-                      {isAdmin ? ticket.user.email ?? ticket.user.name ?? t("supportUser") : statusLabels[ticket.status]}
-                      {isAdmin && <span>{statusLabels[ticket.status]}</span>}
+                      <span className="truncate">
+                        {isAdmin
+                          ? ticket.user.email ?? ticket.user.name ?? t("supportUser")
+                          : statusLabels[ticket.status]}
+                      </span>
+                      <span className="shrink-0">{priorityLabels[ticket.priority]}</span>
                     </span>
+                    {isAdmin && (
+                      <span className="mt-1 block text-xs text-white/50">
+                        {statusLabels[ticket.status]}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -328,29 +383,44 @@ export function SupportTickets({ isAdmin }: { isAdmin: boolean }) {
               <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-4">
                 <div>
                   <h2 className="font-semibold">{selectedTicket.subject}</h2>
+                  <p className="mt-1 text-xs text-white/60">
+                    {t("ticketPriorityLabel")}: {priorityLabels[selectedTicket.priority]}
+                  </p>
                   {isAdmin && (
                     <p className="mt-1 text-xs text-white/50">
                       {selectedTicket.user.name ?? t("supportUser")} · {selectedTicket.user.email ?? t("supportEmailUnavailable")}
                     </p>
                   )}
                 </div>
-                {isAdmin ? (
-                  <select
-                    aria-label={t("ticketStatusLabel")}
-                    value={selectedTicket.status}
-                    onChange={(event) => void updateStatus(event.target.value as TicketStatus)}
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAdmin ? (
+                    <select
+                      aria-label={t("ticketStatusLabel")}
+                      value={selectedTicket.status}
+                      onChange={(event) => void updateStatus(event.target.value as TicketStatus)}
+                      disabled={working}
+                      className="rounded-lg border border-white/10 bg-black px-3 py-2 text-sm text-white"
+                    >
+                      {Object.entries(statusLabels).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">
+                      {statusLabels[selectedTicket.status]}
+                    </span>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void deleteTicket()}
                     disabled={working}
-                    className="rounded-lg border border-white/10 bg-black px-3 py-2 text-sm text-white"
                   >
-                    {Object.entries(statusLabels).map(([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">
-                    {statusLabels[selectedTicket.status]}
-                  </span>
-                )}
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    {t("supportDeleteTicket")}
+                  </Button>
+                </div>
               </header>
 
               <div className="flex-1 space-y-4 overflow-y-auto p-4">

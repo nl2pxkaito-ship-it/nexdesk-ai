@@ -13,6 +13,7 @@ The ultimate AI workspace for developers, creators, and teams.
 - 🎨 **AI Image Generator** — Create and download images with Safe mode or Premium Uncensored mode; Gemini's safety filters remain active
 - 💻 **Multi-language coding** — Generate projects in Lua, Python, JavaScript, HTML, C++, and more
 - 🔒 **AI modes** — NexDeskAI Safe for everyone; a more direct NexDeskAI Uncensored mode for Premium, with safety protections in both
+- 🎟️ **Support tickets** — Set ticket priority, notify support admins in-app, and manage requests
 -  **Dashboard** — Beautiful analytics and workspace management
 - 🔐 **Authentication** — Google, GitHub, Discord, and email
 -  **Dark Mode** — Stunning glassmorphism design
@@ -52,6 +53,8 @@ npx prisma db push
 npm run dev
 
 ```
+
+Before deploying schema updates, run `npx prisma db push` against the intended database using a direct (non-pooled) connection.
 
 ### Discord support administrators
 

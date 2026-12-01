@@ -81,6 +81,7 @@ export const imageGenerationRequestSchema = z.object({
 export const supportTicketSchema = z.object({
   subject: z.string().trim().min(5).max(120),
   message: z.string().trim().min(10).max(5000),
+  priority: z.enum(["CAN_WAIT", "NOT_TOO_URGENT", "URGENT"]).default("NOT_TOO_URGENT"),
 });
 
 export const supportTicketTranslationRequestSchema = supportTicketSchema.extend({

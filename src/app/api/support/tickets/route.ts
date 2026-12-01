@@ -1,7 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
+import { getUserAccess } from "@/lib/user-access";
 import { supportTicketSchema } from "@/lib/zod";
+import {
+  translateDashboard,
+  type DashboardLanguage,
+} from "@/lib/dashboard-translations";
+
+function notificationLanguage(language: string | undefined): DashboardLanguage {
+  switch (language) {
+    case "fr":
+    case "es":
+    case "de":
+    case "ar":
+      return language;
+    default:
+      return "en";
+  }
+}
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -44,19 +61,59 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const ticket = await prisma.supportTicket.create({
-    data: {
-      userId: user.id,
-      subject: parsed.data.subject,
-      messages: {
-        create: {
-          senderId: user.id,
-          content: parsed.data.message,
-          isStaff: user.isAdmin,
+  const candidates = await prisma.user.findMany({
+    where: {
+      id: { not: user.id },
+      OR: [
+        { role: "ADMIN" },
+        { accounts: { some: { provider: "discord" } } },
+      ],
+    },
+    select: {
+      id: true,
+      role: true,
+      plan: true,
+      accounts: {
+        where: { provider: "discord" },
+        select: { providerAccountId: true },
+      },
+      settings: { select: { language: true } },
+    },
+  });
+  const admins = candidates.filter((candidate) => getUserAccess(candidate).isAdmin);
+
+  const ticket = await prisma.$transaction(async (transaction) => {
+    const createdTicket = await transaction.supportTicket.create({
+      data: {
+        userId: user.id,
+        subject: parsed.data.subject,
+        priority: parsed.data.priority,
+        messages: {
+          create: {
+            senderId: user.id,
+            content: parsed.data.message,
+            isStaff: user.isAdmin,
+          },
         },
       },
-    },
-    select: { id: true },
+      select: { id: true },
+    });
+
+    if (admins.length > 0) {
+      await transaction.notification.createMany({
+        data: admins.map((admin) => ({
+          userId: admin.id,
+          title: translateDashboard(
+            notificationLanguage(admin.settings?.language),
+            "newSupportTicketNotification"
+          ),
+          content: `${user.name ?? user.email ?? "A user"}: ${parsed.data.subject}`,
+          type: "support_ticket",
+        })),
+      });
+    }
+
+    return createdTicket;
   });
 
   return NextResponse.json({ ticket }, { status: 201 });
