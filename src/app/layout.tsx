@@ -14,6 +14,10 @@ export const metadata: Metadata = {
   keywords: ["AI", "coding assistant", "code generation", "Roblox", "Lua", "Python", "JavaScript", "C++"],
   authors: [{ name: "NexDesk Team" }],
   creator: "NexDesk AI",
+  icons: {
+    icon: "/nexdesk-neon-logo.png",
+    apple: "/nexdesk-neon-logo.png",
+  },
   openGraph: {
     type: "website",
     locale: "en_US",

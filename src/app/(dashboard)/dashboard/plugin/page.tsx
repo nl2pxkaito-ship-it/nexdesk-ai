@@ -82,9 +82,16 @@ export default async function RobloxPluginPage() {
       </section>
 
       <section className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-6">
-        <h2 className="text-xl font-semibold">Installation locale dans Studio</h2>
+        <h2 className="text-xl font-semibold">Installation et mise à jour dans Studio</h2>
+        <p role="note" className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-sm leading-6 text-amber-100">
+          Si Studio affiche « Classe Roblox non autorisée : WeldConstraint » ou « HingeConstraint »,
+          le plugin local est ancien. Il ne se met pas à jour automatiquement : télécharge la
+          version actuelle ci-dessus, supprime l’ancienne dans Plugins &gt; Manage Plugins, puis
+          réinstalle-la.
+        </p>
         <ol className="list-inside list-decimal space-y-2 text-sm leading-6 text-white/70">
           <li>Télécharge le fichier ci-dessus.</li>
+          <li>Pour une mise à jour, supprime l’ancienne version NexDeskAI dans Plugins &gt; Manage Plugins.</li>
           <li>Dans Roblox Studio, crée un Script temporaire dans ServerStorage.</li>
           <li>Ouvre le fichier téléchargé, copie son contenu dans le Script temporaire.</li>
           <li>Sélectionne ce Script, puis choisis Plugins &gt; Save as Local Plugin.</li>

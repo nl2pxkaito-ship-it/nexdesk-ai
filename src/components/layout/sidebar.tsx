@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/store/use-sidebar";
-import { Logo } from "@/components/ui/logo";
+import { Logo, LogoMark } from "@/components/ui/logo";
 import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
 import { translateDashboard } from "@/lib/dashboard-translations";
 
@@ -64,10 +64,8 @@ export function Sidebar({
       <div className="flex h-full flex-col">
         <div className="flex h-16 items-center px-4 border-b border-white/10">
           {!showExpanded ? (
-            <Link href="/dashboard" className="mx-auto">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-red-600 to-red-900 flex items-center justify-center shadow-lg shadow-red-500/30">
-                <span className="text-white font-bold">N</span>
-              </div>
+            <Link href="/dashboard" aria-label="NexDesk AI" className="mx-auto">
+              <LogoMark size={40} className="h-10 w-10 object-contain" />
             </Link>
           ) : (
             <Logo size="small" />

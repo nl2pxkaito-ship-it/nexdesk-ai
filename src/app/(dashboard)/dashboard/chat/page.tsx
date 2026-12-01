@@ -30,6 +30,7 @@ import Link from "next/link";
 import { useChatStore, type Message } from "@/store/use-chat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LogoMark } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 import { useDashboardLanguage } from "@/components/providers/dashboard-language-provider";
 import { translateDashboard } from "@/lib/dashboard-translations";
@@ -522,9 +523,10 @@ export default function ChatPage() {
         {!activeChat || activeChat.messages.length === 0 ? (
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-4 sm:p-8">
             <div className="w-full max-w-md text-center">
-              <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-red-600 to-red-900 flex items-center justify-center mb-4 shadow-lg shadow-red-500/30">
-                <span className="text-white font-bold text-2xl">N</span>
-              </div>
+              <LogoMark
+                size={64}
+                className="mx-auto mb-4 h-16 w-16 object-contain drop-shadow-[0_0_18px_rgba(239,68,68,0.45)]"
+              />
               <h2 className="text-2xl font-bold mb-2">{t("chatWelcome")}</h2>
               <p className="text-white/60 text-sm mb-6">
                 {t("chatWelcomeDescription")}
@@ -548,9 +550,10 @@ export default function ChatPage() {
             {activeChat.messages.map((msg) => (
               <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}>
                 {msg.role === "assistant" && (
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-red-900 flex items-center justify-center flex-shrink-0">
-                    <span className="text-white font-bold text-sm">N</span>
-                  </div>
+                  <LogoMark
+                    size={32}
+                    className="h-8 w-8 shrink-0 object-contain"
+                  />
                 )}
                 <div className={cn("max-w-[70%] rounded-2xl px-4 py-3", msg.role === "user" ? "bg-red-600 text-white" : "bg-white/10 text-white")}>
                   {msg.role === "user" && msg.imageDataUrl && (
@@ -602,9 +605,10 @@ export default function ChatPage() {
             ))}
             {isStreaming && (
               <div className="flex gap-3">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-red-900 flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">N</span>
-                </div>
+                <LogoMark
+                  size={32}
+                  className="h-8 w-8 shrink-0 object-contain"
+                />
                 <div className="bg-white/10 rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
                     <div className="w-2 h-2 rounded-full bg-white/60 animate-bounce" />

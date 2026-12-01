@@ -336,7 +336,11 @@ local function createProject(project, target)
 			local isScript = node.kind == "script"
 			local className = node.className
 			if not allowedClasses[className] then
-				error("Classe Roblox non autorisée : " .. tostring(className))
+				error(
+					"Classe Roblox non autorisée : "
+						.. tostring(className)
+						.. ". Télécharge la dernière version depuis Dashboard > Plugin."
+				)
 			end
 
 			local instance = Instance.new(className)
