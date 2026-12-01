@@ -96,7 +96,7 @@ makeLabel("URL de NexDesk (HTTPS en ligne, localhost en développement)", 2)
 local urlInput = makeInput(
 	3,
 	32,
-	plugin:GetSetting("NexDeskUrl") or "http://localhost:3000",
+	plugin:GetSetting("NexDeskUrl") or "https://nexdesk-ai-two.vercel.app",
 	"https://nexdesk-ai-two.vercel.app/",
 	false
 )
@@ -389,7 +389,8 @@ button.Click:Connect(function()
 end)
 
 createButton.Activated:Connect(function()
-	local baseUrl = urlInput.Text:gsub("/+$", "")
+	local baseUrl = urlInput.Text:match("^%s*(.-)%s*$")
+	baseUrl = baseUrl:gsub("/+$", "")
 	local token = tokenInput.Text
 	local targetServiceName = serviceInput.Text
 	local prompt = promptInput.Text
@@ -398,7 +399,8 @@ createButton.Activated:Connect(function()
 		setStatus("Renseigne l’URL de NexDesk et le jeton créé dans Dashboard > Plugin.", true)
 		return
 	end
-	local isHttpsUrl = baseUrl:match("^https://[%w%.%-]+(:%d+)?/?$") ~= nil
+	local isHttpsUrl = baseUrl:match("^https://[%w%.%-]+$") ~= nil
+		or baseUrl:match("^https://[%w%.%-]+:%d+$") ~= nil
 	local isLocalDevelopmentUrl = baseUrl == "http://localhost:3000"
 		or baseUrl == "http://127.0.0.1:3000"
 		or baseUrl:match("^http://192%.168%.%d+%.%d+:3000/?$") ~= nil

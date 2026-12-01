@@ -30,7 +30,7 @@ Premium is requested manually at `nexdeskai.support@gmail.com`: 1 € per month 
 3. Copy the contents of the downloaded file into the temporary script.
 4. Select that script, then choose **Plugins > Save as Local Plugin**.
 5. Delete the temporary script. The **NexDesk AI** button appears in the Plugins toolbar.
-6. Open the plugin panel. For local development, set the server URL to `http://localhost:3000`; use your deployed HTTPS URL for a hosted NexDesk server. Paste the token from Dashboard > Plugin.
+6. Open the plugin panel. The server URL defaults to `https://nexdesk-ai-two.vercel.app`. For local development, change it to `http://localhost:3000`. Paste the token from Dashboard > Plugin.
 7. If Studio requests permission for network access, allow it. For local projects, enable HTTP requests under **Game Settings > Security** if Studio requires it.
 8. Choose a default service, enter a description, and click **Créer dans Roblox Studio**. The generator can distribute root objects across supported services in one project: maps in `Workspace`, server scripts in `ServerScriptService`, templates in `ServerStorage`, shared modules/remotes in `ReplicatedStorage`, interfaces in `StarterGui`, and client scripts in `StarterPlayerScripts`. Press **Play** to preview and test the result. Inspect generated scripts before publishing; the plugin inserts them but never executes them.
 
