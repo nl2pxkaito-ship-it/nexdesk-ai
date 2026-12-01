@@ -1,0 +1,33 @@
+# NexDesk AI Roblox Studio Plugin
+
+The plugin is reserved for Premium and Admin accounts. It sends prompts to the signed-in NexDesk account and asks Gemini to build Roblox instances, visible `StarterGui` interfaces, and Luau scripts. Generated scripts are inserted as source; the plugin never starts Play/Test or executes them.
+
+Premium is requested manually at `nexdeskai.support@gmail.com`: 1 € per month for 6 months (6 € total), then lifetime access after the owner confirms the payments. The owner grants Premium in `/dashboard/users`.
+
+## Configure NexDesk
+
+1. Create a Gemini API key in Google AI Studio. Gemini's free quota and model availability are subject to Google's current terms and limits.
+2. Add the key to the server environment, not to the plugin:
+
+   ```env
+   GEMINI_API_KEY=your-key
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   ```
+
+3. Restart NexDesk (`npm run dev` for local development).
+4. Sign in to an eligible Premium or Admin NexDesk account, open **Dashboard > Plugin**, and create a Roblox plugin token. Copy it; it is shown only once.
+
+## Install in Roblox Studio
+
+1. In NexDesk, open **Dashboard > Plugin** and download `NexDeskAI.lua`.
+2. Open a place in Roblox Studio and create a temporary `Script` in `ServerStorage`.
+3. Copy the contents of the downloaded file into the temporary script.
+4. Select that script, then choose **Plugins > Save as Local Plugin**.
+5. Delete the temporary script. The **NexDesk AI** button appears in the Plugins toolbar.
+6. Open the plugin panel. For local development, set the server URL to `http://localhost:3000`; use your deployed HTTPS URL for a hosted NexDesk server. Paste the token from Dashboard > Plugin.
+7. If Studio requests permission for network access, allow it. For local projects, enable HTTP requests under **Game Settings > Security** if Studio requires it.
+8. For a visible interface, set the target service to `StarterGui`, enter a description, and click **Créer dans Roblox Studio**. Press **Play** to preview the interface in the game.
+
+For a one-click install from Roblox Studio, publish the plugin to the Roblox Creator Store first, then set `ROBLOX_CREATOR_STORE_URL` on the NexDesk server to the published asset URL and restart the app.
+
+Use `Workspace` for 3D objects and `ServerScriptService` for server scripts. The plugin adds new objects only; it does not delete or overwrite existing ones. Generated scripts should be reviewed before publishing.

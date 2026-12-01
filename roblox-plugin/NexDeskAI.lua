@@ -1,0 +1,428 @@
+local HttpService = game:GetService("HttpService")
+
+local toolbar = plugin:CreateToolbar("NexDeskAI")
+local button = toolbar:CreateButton(
+	"NexDeskAI",
+	"Open NexdeskAI",
+	"rbxassetid://83822255987548"
+)
+button.ClickableWhenViewportHidden = true
+
+local widgetInfo = DockWidgetPluginGuiInfo.new(
+	Enum.InitialDockState.Float,
+	false,
+	false,
+	420,
+	700,
+	340,
+	520
+)
+local widget = plugin:CreateDockWidgetPluginGuiAsync("NexDeskAIWidget", widgetInfo)
+widget.Title = "NexDeskAI"
+
+local function make(className, properties, parent)
+	local instance = Instance.new(className)
+	for property, value in pairs(properties) do
+		instance[property] = value
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local root = make("Frame", {
+	BackgroundColor3 = Color3.fromRGB(18, 18, 20),
+	BorderSizePixel = 0,
+	Size = UDim2.fromScale(1, 1),
+}, widget)
+
+make("UIPadding", {
+	PaddingTop = UDim.new(0, 14),
+	PaddingBottom = UDim.new(0, 14),
+	PaddingLeft = UDim.new(0, 14),
+	PaddingRight = UDim.new(0, 14),
+}, root)
+
+make("UIListLayout", {
+	Padding = UDim.new(0, 9),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, root)
+
+make("TextLabel", {
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold,
+	LayoutOrder = 1,
+	Size = UDim2.new(1, 0, 0, 28),
+	Text = "NexDeskAI — Roblox Builder",
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	TextSize = 17,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, root)
+
+local function makeLabel(text, order, height)
+	return make("TextLabel", {
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, height or 18),
+		Text = text,
+		TextColor3 = Color3.fromRGB(190, 190, 198),
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, root)
+end
+
+local function makeInput(order, height, text, placeholder, multiline)
+	return make("TextBox", {
+		BackgroundColor3 = Color3.fromRGB(30, 30, 34),
+		BorderColor3 = Color3.fromRGB(58, 58, 64),
+		ClearTextOnFocus = false,
+		Font = Enum.Font.Code,
+		LayoutOrder = order,
+		MultiLine = multiline or false,
+		PlaceholderColor3 = Color3.fromRGB(125, 125, 132),
+		PlaceholderText = placeholder,
+		Size = UDim2.new(1, 0, 0, height),
+		Text = text or "",
+		TextColor3 = Color3.fromRGB(245, 245, 248),
+		TextSize = 13,
+		TextWrapped = multiline or false,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = multiline and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
+	}, root)
+end
+
+makeLabel("URL de NexDesk (HTTPS en ligne, localhost en développement)", 2)
+local urlInput = makeInput(
+	3,
+	32,
+	plugin:GetSetting("NexDeskUrl") or "http://localhost:3000",
+	"https://ton-site.example",
+	false
+)
+
+makeLabel("Jeton de connexion (créé dans Dashboard > Plugin)", 4)
+local tokenInput = makeInput(5, 32, plugin:GetSetting("NexDeskToken") or "", "nxd_...", false)
+
+makeLabel("Service parent — StarterGui affiche l’interface en jeu", 6)
+local serviceInput = makeInput(
+	7,
+	32,
+	plugin:GetSetting("NexDeskTargetService") or "StarterGui",
+	"StarterGui",
+	false
+)
+
+makeLabel("Décris ce que tu veux créer", 8)
+local promptInput = makeInput(
+	9,
+	140,
+	"",
+	"Exemple : crée une interface sombre avec un titre et deux boutons.",
+	true
+)
+
+local createButton = make("TextButton", {
+	AutoButtonColor = true,
+	BackgroundColor3 = Color3.fromRGB(210, 45, 54),
+	BorderSizePixel = 0,
+	Font = Enum.Font.GothamBold,
+	LayoutOrder = 10,
+	Size = UDim2.new(1, 0, 0, 38),
+	Text = "Créer dans Roblox Studio",
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	TextSize = 14,
+}, root)
+make("UICorner", { CornerRadius = UDim.new(0, 7) }, createButton)
+
+local statusLabel = make("TextLabel", {
+	BackgroundTransparency = 1,
+	Font = Enum.Font.Gotham,
+	LayoutOrder = 11,
+	Size = UDim2.new(1, 0, 0, 82),
+	Text = "Les objets seront ajoutés sans supprimer le contenu existant. Les scripts ne sont pas exécutés par le plugin.",
+	TextColor3 = Color3.fromRGB(165, 165, 173),
+	TextSize = 12,
+	TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+}, root)
+
+local allowedServices = {
+	Workspace = true,
+	ServerScriptService = true,
+	StarterGui = true,
+	ReplicatedStorage = true,
+	ServerStorage = true,
+}
+
+local allowedClasses = {
+	Folder = true,
+	Model = true,
+	Part = true,
+	SpawnLocation = true,
+	RemoteEvent = true,
+	RemoteFunction = true,
+	ScreenGui = true,
+	Frame = true,
+	TextLabel = true,
+	TextButton = true,
+	TextBox = true,
+	ScrollingFrame = true,
+	UICorner = true,
+	UIStroke = true,
+	UIListLayout = true,
+	UIPadding = true,
+	IntValue = true,
+	NumberValue = true,
+	StringValue = true,
+	BoolValue = true,
+	Script = true,
+	LocalScript = true,
+	ModuleScript = true,
+}
+
+local allowedProperties = {
+	Part = { Anchored = true, CanCollide = true, Size = true, Position = true, Color = true, Material = true, Transparency = true, Shape = true },
+	SpawnLocation = { Anchored = true, CanCollide = true, Size = true, Position = true, Color = true, Material = true, Transparency = true },
+	ScreenGui = { ResetOnSpawn = true, IgnoreGuiInset = true, DisplayOrder = true, ZIndexBehavior = true },
+	Frame = { Size = true, Position = true, AnchorPoint = true, BackgroundColor3 = true, BackgroundTransparency = true, BorderSizePixel = true, Visible = true, Rotation = true, ClipsDescendants = true, Active = true, Draggable = true },
+	TextLabel = { Size = true, Position = true, AnchorPoint = true, BackgroundColor3 = true, BackgroundTransparency = true, BorderSizePixel = true, Visible = true, Text = true, TextColor3 = true, TextSize = true, TextScaled = true, TextWrapped = true, Font = true, FontFace = true, TextXAlignment = true, TextYAlignment = true },
+	TextButton = { Size = true, Position = true, AnchorPoint = true, BackgroundColor3 = true, BackgroundTransparency = true, BorderSizePixel = true, Visible = true, Text = true, TextColor3 = true, TextSize = true, TextScaled = true, TextWrapped = true, Font = true, FontFace = true, TextXAlignment = true, TextYAlignment = true, AutoButtonColor = true },
+	TextBox = { Size = true, Position = true, AnchorPoint = true, BackgroundColor3 = true, BackgroundTransparency = true, BorderSizePixel = true, Visible = true, Text = true, TextColor3 = true, TextSize = true, TextScaled = true, TextWrapped = true, Font = true, FontFace = true, TextXAlignment = true, TextYAlignment = true, PlaceholderText = true, PlaceholderColor3 = true, ClearTextOnFocus = true },
+	ScrollingFrame = { Size = true, Position = true, AnchorPoint = true, BackgroundColor3 = true, BackgroundTransparency = true, BorderSizePixel = true, Visible = true, Rotation = true, ClipsDescendants = true, CanvasSize = true, CanvasPosition = true, AutomaticCanvasSize = true, ScrollingDirection = true, ScrollBarThickness = true, ScrollBarImageColor3 = true, ScrollBarImageTransparency = true },
+	UICorner = { CornerRadius = true },
+	UIStroke = { Color = true, Thickness = true, Transparency = true },
+	UIListLayout = { FillDirection = true, HorizontalAlignment = true, VerticalAlignment = true, SortOrder = true, Padding = true },
+	UIPadding = { PaddingLeft = true, PaddingRight = true, PaddingTop = true, PaddingBottom = true },
+	IntValue = { Value = true },
+	NumberValue = { Value = true },
+	StringValue = { Value = true },
+	BoolValue = { Value = true },
+}
+
+local allowedEnums = {
+	Material = true,
+	PartType = true,
+	Font = true,
+	AutomaticSize = true,
+	ZIndexBehavior = true,
+	TextXAlignment = true,
+	TextYAlignment = true,
+	ScrollingDirection = true,
+	FillDirection = true,
+	HorizontalAlignment = true,
+	VerticalAlignment = true,
+	SortOrder = true,
+}
+
+local function decodeProperty(value)
+	if type(value) ~= "table" then
+		return value
+	end
+
+	if value.type == "Vector2" then
+		return Vector2.new(value.x, value.y)
+	elseif value.type == "Vector3" then
+		return Vector3.new(value.x, value.y, value.z)
+	elseif value.type == "Color3" then
+		return Color3.new(value.r, value.g, value.b)
+	elseif value.type == "UDim" then
+		return UDim.new(value.scale, value.offset)
+	elseif value.type == "UDim2" then
+		return UDim2.new(value.xScale, value.xOffset, value.yScale, value.yOffset)
+	elseif value.type == "Enum" and allowedEnums[value.enumType] then
+		return Enum[value.enumType][value.name]
+	end
+
+	error("Type de propriété non pris en charge.")
+end
+
+local function decodeFontFace(value)
+	local fontName
+	if type(value) == "string" then
+		fontName = value
+	elseif type(value) == "table" and value.type == "Enum" and value.enumType == "Font" then
+		fontName = value.name
+	end
+
+	local fontEnum = fontName and Enum.Font[fontName]
+	if not fontEnum then
+		error("Police FontFace non prise en charge.")
+	end
+	return fontEnum
+end
+
+local function createProject(project, target)
+	local created = {}
+	local instancesById = {}
+
+	local success, failure = pcall(function()
+		for _, node in ipairs(project.nodes) do
+			local isScript = node.kind == "script"
+			local className = node.className
+			if not allowedClasses[className] then
+				error("Classe Roblox non autorisée : " .. tostring(className))
+			end
+
+			local instance = Instance.new(className)
+			table.insert(created, instance)
+
+			if isScript then
+				instance.Source = node.source
+			else
+				local classProperties = allowedProperties[className] or {}
+				for property, value in pairs(node.properties or {}) do
+					if not classProperties[property] then
+						error(
+							("Propriété non autorisée : %s pour %s (%s)"):format(
+								tostring(property),
+								tostring(className),
+								tostring(node.name)
+							)
+						)
+					end
+					if property ~= "FontFace" then
+						instance[property] = decodeProperty(value)
+					end
+				end
+				if node.properties and node.properties.FontFace ~= nil then
+					instance.Font = decodeFontFace(node.properties.FontFace)
+				end
+			end
+
+			local parent = target
+			if node.parentId then
+				parent = instancesById[node.parentId]
+				if not parent then
+					error("Parent introuvable pour " .. tostring(node.name))
+				end
+			end
+
+			instance.Name = node.name
+			instance.Parent = parent
+			instancesById[node.id] = instance
+		end
+	end)
+
+	if not success then
+		for index = #created, 1, -1 do
+			created[index]:Destroy()
+		end
+		return false, tostring(failure)
+	end
+
+	return true, #created
+end
+
+local function setStatus(message, isError)
+	statusLabel.Text = message
+	statusLabel.TextColor3 = isError
+		and Color3.fromRGB(255, 125, 125)
+		or Color3.fromRGB(165, 220, 180)
+end
+
+local function saveSettings()
+	plugin:SetSetting("NexDeskUrl", urlInput.Text)
+	plugin:SetSetting("NexDeskToken", tokenInput.Text)
+	plugin:SetSetting("NexDeskTargetService", serviceInput.Text)
+end
+
+urlInput.FocusLost:Connect(saveSettings)
+tokenInput.FocusLost:Connect(saveSettings)
+serviceInput.FocusLost:Connect(saveSettings)
+
+button.Click:Connect(function()
+	widget.Enabled = not widget.Enabled
+end)
+
+createButton.Activated:Connect(function()
+	local baseUrl = urlInput.Text:gsub("/+$", "")
+	local token = tokenInput.Text
+	local targetServiceName = serviceInput.Text
+	local prompt = promptInput.Text
+
+	if baseUrl == "" or token == "" then
+		setStatus("Renseigne l’URL de NexDesk et le jeton créé dans Dashboard > Plugin.", true)
+		return
+	end
+	local isHttpsUrl = baseUrl:match("^https://[%w%.%-]+(:%d+)?$") ~= nil
+	local isLocalDevelopmentUrl = baseUrl == "http://localhost:3000"
+		or baseUrl == "http://127.0.0.1:3000"
+	if not isHttpsUrl and not isLocalDevelopmentUrl then
+		setStatus("Utilise une URL HTTPS pour NexDesk, ou localhost:3000 en développement.", true)
+		return
+	end
+	if not allowedServices[targetServiceName] then
+		setStatus("Service parent non autorisé. Utilise StarterGui, Workspace ou un service supporté.", true)
+		return
+	end
+	if #prompt < 4 then
+		setStatus("Décris ce que tu veux créer (au moins 4 caractères).", true)
+		return
+	end
+
+	saveSettings()
+	createButton.Active = false
+	createButton.AutoButtonColor = false
+	createButton.Text = "Génération en cours..."
+	setStatus("NexDesk prépare le projet. Cela peut prendre quelques secondes.", false)
+
+	local requestOk, responseOrError = pcall(function()
+		return HttpService:RequestAsync({
+			Url = baseUrl .. "/api/roblox-plugin/generate",
+			Method = "POST",
+			Headers = {
+				["Content-Type"] = "application/json",
+				["Authorization"] = "Bearer " .. token,
+			},
+			Body = HttpService:JSONEncode({
+				prompt = prompt,
+				targetService = targetServiceName,
+			}),
+		})
+	end)
+
+	createButton.Active = true
+	createButton.AutoButtonColor = true
+	createButton.Text = "Créer dans Roblox Studio"
+
+	if not requestOk then
+		setStatus("Connexion à NexDesk impossible : " .. tostring(responseOrError), true)
+		return
+	end
+
+	local response = responseOrError
+	local decodeOk, data = pcall(function()
+		return HttpService:JSONDecode(response.Body)
+	end)
+	if not decodeOk or type(data) ~= "table" then
+		setStatus("NexDesk a renvoyé une réponse illisible (HTTP " .. tostring(response.StatusCode) .. ").", true)
+		return
+	end
+
+	if not response.Success then
+		setStatus(tostring(data.error or ("Erreur HTTP " .. tostring(response.StatusCode))), true)
+		return
+	end
+	if type(data.project) ~= "table" or type(data.project.nodes) ~= "table" then
+		setStatus("NexDesk n’a pas renvoyé de projet Roblox valide.", true)
+		return
+	end
+
+	local target = game:GetService(targetServiceName)
+	local createdOk, result = createProject(data.project, target)
+	if not createdOk then
+		setStatus("Le projet n’a pas pu être ajouté : " .. result, true)
+		return
+	end
+
+	setStatus(
+		("Projet « %s » créé : %d objets ajoutés à %s. Les scripts n’ont pas été exécutés."):format(
+			tostring(data.project.name or "NexDesk"),
+			result,
+			targetServiceName
+		),
+		false
+	)
+end)
