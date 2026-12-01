@@ -2,6 +2,12 @@
 
 The plugin is reserved for Premium and Admin accounts. It sends prompts to the signed-in NexDesk account and asks Gemini to build Roblox instances, visible `StarterGui` interfaces, and Luau scripts. Generated scripts are inserted as source; the plugin never starts Play/Test or executes them.
 
+## Creator Store description
+
+NexDesk AI — Roblox Builder helps you create content directly in Roblox Studio from a simple description. Generate interfaces with buttons and text boxes, add objects to your game, and create Luau scripts for you to review.
+
+Connect the plugin to your NexDesk account with your server URL and plugin token. Generated objects are added without deleting existing content, and scripts are never executed automatically. Premium or Admin access to NexDesk is required.
+
 Premium is requested manually at `nexdeskai.support@gmail.com`: 1 € per month for 6 months (6 € total), then lifetime access after the owner confirms the payments. The owner grants Premium in `/dashboard/users`.
 
 ## Configure NexDesk
