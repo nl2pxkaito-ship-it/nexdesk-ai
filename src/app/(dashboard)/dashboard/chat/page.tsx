@@ -18,7 +18,6 @@ import {
   Check,
   Search,
   LockKeyhole,
-  ChevronDown,
   Download,
   ImagePlus,
   Music,
@@ -311,13 +310,11 @@ export default function ChatPage() {
   const [premiumStatusLoading, setPremiumStatusLoading] = useState(true);
   const [premiumStatusError, setPremiumStatusError] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const modelPickerRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const pendingSendRef = useRef(false);
   const [selectedImages, setSelectedImages] = useState<SelectedChatImage[]>([]);
   const [selectedAudios, setSelectedAudios] = useState<SelectedChatAudio[]>([]);
   const audioInputRef = useRef<HTMLInputElement>(null);
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [chatHistoryOpen, setChatHistoryOpen] = useState(false);
   const activeChat = getActiveChat();
 
@@ -394,17 +391,6 @@ export default function ChatPage() {
     return () => {
       active = false;
     };
-  }, []);
-
-  useEffect(() => {
-    function handleOutsideClick(event: MouseEvent) {
-      if (!modelPickerRef.current?.contains(event.target as Node)) {
-        setModelMenuOpen(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
   function handleImageSelection(event: ChangeEvent<HTMLInputElement>) {
@@ -845,102 +831,73 @@ export default function ChatPage() {
         )}
 
         <div className="border-t border-white/10 p-4">
-          <div ref={modelPickerRef} className="relative mb-3">
-            <button
-              type="button"
-              aria-haspopup="menu"
-              aria-expanded={modelMenuOpen}
-              onClick={() => setModelMenuOpen((open) => !open)}
-              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/85 transition-colors hover:bg-white/10"
-            >
-              {mode === "safe" ? t("safeMode") : t("uncensoredMode")}
-              <ChevronDown className="h-4 w-4 text-white/50" />
-            </button>
-
-            {modelMenuOpen && (
-              <div
-                role="menu"
-                aria-label={t("chooseAiMode")}
-                className="absolute bottom-full left-0 z-30 mb-2 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[#202020] p-2 shadow-2xl"
+          <div className="mb-3">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/45">
+              {t("chooseAiMode")}
+            </p>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("chooseAiMode")}>
+              <button
+                type="button"
+                aria-pressed={mode === "safe"}
+                onClick={() => {
+                  setMode("safe");
+                  setSendError(null);
+                }}
+                className={`min-w-0 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${
+                  mode === "safe"
+                    ? "border-blue-400/40 bg-blue-400/10 text-white"
+                    : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
+                }`}
               >
-                <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white/45">
-                  {t("aiModels")}
-                </p>
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={mode === "safe"}
-                  onClick={() => {
-                    setMode("safe");
-                    setModelMenuOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-3 text-left hover:bg-white/5"
-                >
-                  <span>
-                    <span className="block font-medium text-white">{t("safeMode")}</span>
-                    <span className="mt-1 block text-xs text-white/55">
-                      {t("safeModeDescription")}
-                    </span>
-                  </span>
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium">{t("safeMode")}</span>
                   {mode === "safe" && <Check className="h-4 w-4 shrink-0 text-blue-400" />}
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={mode === "uncensored"}
-                  onClick={() => {
-                    setMode("uncensored");
-                    setSendError(null);
-                    setModelMenuOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-3 text-left hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-65"
-                >
-                  <span>
-                    <span className="flex items-center gap-2 font-medium text-white">
-                      {t("uncensoredMode")}
-                      {isPremium !== true ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/65">
-                          <LockKeyhole className="h-3 w-3" />
-                          {t("premium")}
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] text-amber-200">
-                          {t("premium")}
-                        </span>
-                      )}
-                    </span>
-                    <span className="mt-1 block text-xs text-white/55">
-                      {t("uncensoredModeDescription")}
-                    </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "uncensored"}
+                onClick={() => {
+                  setMode("uncensored");
+                  setSendError(null);
+                }}
+                className={`min-w-0 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${
+                  mode === "uncensored"
+                    ? "border-amber-400/40 bg-amber-400/10 text-white"
+                    : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
+                }`}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium">{t("uncensoredMode")}</span>
+                    {isPremium !== true ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/65">
+                        <LockKeyhole className="h-3 w-3" />
+                        {t("premium")}
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] text-amber-200">
+                        {t("premium")}
+                      </span>
+                    )}
                   </span>
-                  {mode === "uncensored" && (
-                    <Check className="h-4 w-4 shrink-0 text-blue-400" />
-                  )}
-                </button>
-
-                {premiumStatusLoading && (
-                  <p className="px-3 py-2 text-xs text-white/45">
-                    {t("checkingPremium")}
-                  </p>
-                )}
-                {premiumStatusError && (
-                  <p role="alert" className="px-3 py-2 text-xs text-red-300">
-                    {t("premiumCheckError")}
-                  </p>
-                )}
-                {isPremium === false && (
-                  <div className="mt-2 border-t border-white/10 px-3 pt-3">
-                    <Link
-                      href="/dashboard/premium"
-                      onClick={() => setModelMenuOpen(false)}
-                      className="text-sm text-blue-300 hover:text-blue-200"
-                    >
-                      {t("upgradePremium")}
-                    </Link>
-                  </div>
-                )}
-              </div>
+                  {mode === "uncensored" && <Check className="h-4 w-4 shrink-0 text-amber-300" />}
+                </span>
+              </button>
+            </div>
+            {mode === "uncensored" && (
+              <p className="mt-2 text-xs text-white/45">{t("uncensoredModeDescription")}</p>
+            )}
+            {premiumStatusLoading && (
+              <p className="mt-2 text-xs text-white/45">{t("checkingPremium")}</p>
+            )}
+            {premiumStatusError && (
+              <p role="alert" className="mt-2 text-xs text-red-300">{t("premiumCheckError")}</p>
+            )}
+            {isPremium === false && (
+              <Link href="/dashboard/premium" className="mt-2 inline-block text-sm text-blue-300 hover:text-blue-200">
+                {t("upgradePremium")}
+              </Link>
             )}
           </div>
 
