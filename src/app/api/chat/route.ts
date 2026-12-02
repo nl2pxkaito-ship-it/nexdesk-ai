@@ -80,35 +80,52 @@ export async function POST(request: NextRequest) {
     ? `${systemInstructions[mode]} When the latest request asks to extend, fix, or debug code from earlier in this conversation, return only complete contents for the files that must change, using the exact "### File: relative/path.ext" heading and a fenced code block for each. Do not repeat unchanged files or the full project. If the latest request is unrelated to that code, answer it normally.`
     : systemInstructions[mode];
 
+  const providerUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const providerRequest = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: responseInstructions }] },
+      contents: messages.map((message, index) => ({
+        role: message.role === "assistant" ? "model" : "user",
+        parts: [
+          { text: message.content },
+          ...(image && index === messages.length - 1
+            ? [{ inlineData: { mimeType: image.mimeType, data: image.data } }]
+            : []),
+        ],
+      })),
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: 12000,
+      },
+    }),
+  };
+  const requestDeadline = Date.now() + 55_000;
+  const sendProviderRequest = () => {
+    const remainingMs = requestDeadline - Date.now();
+    if (remainingMs <= 0) throw new Error("Gemini request timed out");
+
+    return fetch(providerUrl, {
+      ...providerRequest,
+      signal: AbortSignal.timeout(remainingMs),
+    });
+  };
+
   let providerResponse: Response;
   try {
-    providerResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: responseInstructions }] },
-          contents: messages.map((message, index) => ({
-            role: message.role === "assistant" ? "model" : "user",
-            parts: [
-              { text: message.content },
-              ...(image && index === messages.length - 1
-                ? [{ inlineData: { mimeType: image.mimeType, data: image.data } }]
-                : []),
-            ],
-          })),
-          generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 12000,
-          },
-        }),
-        signal: AbortSignal.timeout(55_000),
+    providerResponse = await sendProviderRequest();
+    if (providerResponse.status === 503) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(750, Math.max(0, requestDeadline - Date.now())))
+      );
+      if (Date.now() < requestDeadline) {
+        providerResponse = await sendProviderRequest();
       }
-    );
+    }
   } catch (caught) {
     const detail = caught instanceof Error ? caught.message : "Unknown network error";
     console.error("[AI chat] Gemini request could not be reached", {
