@@ -135,9 +135,27 @@ export default function ImageGeneratorPage() {
             <button
               type="button"
               aria-pressed={mode === "uncensored"}
-              aria-disabled={!canUseUncensored}
-              disabled={!canUseUncensored}
-              onClick={() => setMode("uncensored")}
+              onClick={async () => {
+                setPremiumStatusLoading(true);
+                setPremiumStatusError(false);
+                try {
+                  const response = await fetch("/api/profile", { cache: "no-store" });
+                  const data = (await response.json()) as {
+                    profile?: { isPremium?: unknown };
+                  };
+                  if (!response.ok || typeof data.profile?.isPremium !== "boolean") {
+                    throw new Error("Premium status unavailable");
+                  }
+                  setIsPremium(data.profile.isPremium);
+                  setMode(data.profile.isPremium ? "uncensored" : "safe");
+                  if (!data.profile.isPremium) setError(t("imagePremiumRequired"));
+                } catch {
+                  setMode("safe");
+                  setPremiumStatusError(true);
+                } finally {
+                  setPremiumStatusLoading(false);
+                }
+              }}
               className={`rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                 mode === "uncensored"
                   ? "border-amber-400/40 bg-amber-400/10"

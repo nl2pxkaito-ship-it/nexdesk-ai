@@ -362,6 +362,11 @@ export default function ChatPage() {
     const attachment = selectedImage;
     const prompt = input.trim() || (attachment ? t("chatImageOnlyPrompt") : "");
     if (!prompt || isStreaming || pendingSendRef.current) return;
+    if (mode === "uncensored" && isPremium !== true) {
+      setMode("safe");
+      setSendError(t("premiumCheckError"));
+      return;
+    }
     if (prompt.length > MAX_CHAT_USER_MESSAGE_CHARS) {
       setSendError(t("chatPromptTooLong"));
       return;
@@ -774,11 +779,32 @@ export default function ChatPage() {
                   type="button"
                   role="menuitemradio"
                   aria-checked={mode === "uncensored"}
-                  aria-disabled={isPremium !== true}
-                  disabled={isPremium !== true}
-                  onClick={() => {
-                    setMode("uncensored");
-                    setModelMenuOpen(false);
+                  onClick={async () => {
+                    setPremiumStatusLoading(true);
+                    setPremiumStatusError(false);
+                    try {
+                      const response = await fetch("/api/profile", { cache: "no-store" });
+                      const data = (await response.json()) as {
+                        profile?: { isPremium?: unknown };
+                        error?: string;
+                      };
+                      if (!response.ok || typeof data.profile?.isPremium !== "boolean") {
+                        throw new Error(data.error ?? "Impossible de vérifier l’accès Premium.");
+                      }
+                      setIsPremium(data.profile.isPremium);
+                      if (data.profile.isPremium) {
+                        setMode("uncensored");
+                      } else {
+                        setMode("safe");
+                        setSendError(t("premiumCheckError"));
+                      }
+                    } catch {
+                      setMode("safe");
+                      setPremiumStatusError(true);
+                    } finally {
+                      setPremiumStatusLoading(false);
+                      setModelMenuOpen(false);
+                    }
                   }}
                   className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-3 text-left hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-65"
                 >
