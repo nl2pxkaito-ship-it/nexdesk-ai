@@ -29,12 +29,20 @@ export const chatMessageSchema = z.object({
 
 const chatImageSchema = z.object({
   mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
-  data: z.string().min(4).max(4_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  data: z.string().min(4).max(13_400_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
 }).strict().refine((image) => image.data.length % 4 === 0);
+
+const chatAudioSchema = z.object({
+  mimeType: z.enum(["audio/mpeg", "audio/mp3", "audio/wav", "audio/wave", "audio/x-wav", "audio/mp4", "audio/aac", "audio/ogg"]),
+  data: z.string().min(4).max(13_400_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  name: z.string().trim().min(1).max(255),
+}).strict().refine((audio) => audio.data.length % 4 === 0);
 
 export const aiChatRequestSchema = z.object({
   mode: z.enum(["safe", "uncensored"]).default("safe"),
   image: chatImageSchema.optional(),
+  images: z.array(chatImageSchema).max(6).optional(),
+  audio: z.array(chatAudioSchema).max(3).optional(),
   messages: z.array(
     z.discriminatedUnion("role", [
       z.object({

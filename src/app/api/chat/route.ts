@@ -5,15 +5,15 @@ import { aiChatRequestSchema } from "@/lib/zod";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const systemInstruction = `You are NexDesk AI, a helpful coding assistant. Answer in the same language as the user's latest message. Give practical explanations and complete, readable code when requested. Use Markdown code fences with the correct language. Ask a concise clarifying question only when essential details are missing.
+const systemInstruction = `You are NexDesk AI, a helpful general-purpose assistant. Answer in the same language as the user's latest message. Help with coding, explanations, learning, writing, research, games, images, audio, links, and everyday questions. Give practical, accurate and complete answers. Use Markdown code fences with the correct language for code. Ask a concise clarifying question only when essential details are missing. Never claim code was run or tested unless it actually was.
 
-Help with legitimate development, including Roblox experiences the user owns or is authorized to build. Do not provide cheats, exploit scripts, unauthorized game manipulation, backdoors, credential theft, malware, or instructions to evade security controls. If asked for those, briefly refuse that part and offer a safe alternative. Never claim code was run or tested unless it actually was.`;
+Help only with lawful, safe and authorized activities. Do not provide cheats, exploit scripts, unauthorized game manipulation, backdoors, credential theft, malware, or instructions to evade security controls. If asked for those, briefly refuse that part and offer a safe alternative.`;
 
 const codingInstructions = `For coding requests, provide a complete, runnable implementation in the requested language rather than a sketch. Do not omit sections with ellipses or placeholders, and ensure every described button, event, and function has working behavior. For website requests without a specified framework, prefer one self-contained index.html with inline CSS and JavaScript so the entire site can be saved and opened as a single file; avoid external dependencies unless they are essential. If the user requests a framework or a multi-file project, follow that stack. For every new project, format each file as a heading exactly like "### File: relative/path.ext" immediately followed by a fenced code block containing its complete contents; never use absolute paths. If the latest user request is a follow-up to code you already provided, output only the complete contents of files that need to be added or changed, each with its exact path in that format; do not repeat unchanged files or the whole project. For follow-up changes, keep the response focused on the code to replace/add and a brief note only if necessary. Explain dependencies and run instructions for new projects. State assumptions and ask a concise clarifying question only when essential details are missing. Never claim code was run or tested unless it actually was.`;
 const safetyInstructions = `Help only with legitimate development, including Roblox experiences the user owns or is authorized to build. Do not provide cheats, exploit scripts, unauthorized game manipulation, backdoors, credential theft, malware, or instructions to evade security controls. If asked for those, briefly refuse that part and offer a safe alternative.`;
 const systemInstructions = {
   safe: `${systemInstruction} ${codingInstructions}`,
-  uncensored: `You are NexDesk AI Uncensored, a direct coding assistant. Be candid and avoid unnecessary disclaimers, but do not claim capabilities you do not have. Answer in the same language as the user's latest message. ${codingInstructions} ${safetyInstructions}`,
+  uncensored: `You are NexDesk AI Uncensored, a direct general-purpose assistant. Be candid and avoid unnecessary disclaimers, but do not claim capabilities you do not have. Answer in the same language as the user's latest message. You can discuss coding, general knowledge, writing, media and other non-harmful topics. ${codingInstructions} ${safetyInstructions}`,
 } as const;
 
 type GeminiChatResponse = {
@@ -23,6 +23,87 @@ type GeminiChatResponse = {
   }>;
   error?: { code?: number; message?: string; status?: string };
 };
+
+type ChatAttachment = {
+  mimeType: string;
+  data: string;
+};
+
+function isAllowedPublicUrl(value: URL) {
+  if (value.protocol !== "http:" && value.protocol !== "https:") return false;
+  const host = value.hostname.toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false;
+  if (/^(10\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|0\.|::1$|fc00:|fe80:)/i.test(host)) return false;
+  return true;
+}
+
+function htmlToText(html: string) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function readPublicLinks(text: string) {
+  const matches = Array.from(
+    text.matchAll(/https?:\/\/[^\s<>"')\]]+/gi),
+    (match) => match[0],
+  ).filter((value, index, values) => values.indexOf(value) === index)
+    .slice(0, 3);
+  const results: Array<{ label: string; text?: string; image?: ChatAttachment }> = [];
+
+  for (const rawUrl of matches) {
+    try {
+      const url = new URL(rawUrl);
+      if (!isAllowedPublicUrl(url)) continue;
+      const response = await fetch(url, {
+        redirect: "follow",
+        signal: AbortSignal.timeout(8000),
+        headers: { "User-Agent": "NexDeskAI/1.0" },
+      });
+      if (!response.ok) {
+        results.push({ label: rawUrl, text: `Link returned HTTP ${response.status}.` });
+        continue;
+      }
+      const finalUrl = new URL(response.url || rawUrl);
+      if (!isAllowedPublicUrl(finalUrl)) continue;
+
+      const contentType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
+      if (contentType.startsWith("image/") && /^(image\/jpeg|image\/png|image\/webp)$/.test(contentType)) {
+        const bytes = await response.arrayBuffer();
+        if (bytes.byteLength <= 5_000_000) {
+          results.push({
+            label: rawUrl,
+            image: {
+              mimeType: contentType,
+              data: Buffer.from(bytes).toString("base64"),
+            },
+          });
+        }
+        continue;
+      }
+      if (contentType.includes("text") || contentType.includes("json") || contentType.includes("xml")) {
+        const body = await response.text();
+        const textContent = contentType.includes("html")
+          ? htmlToText(body)
+          : body;
+        results.push({ label: rawUrl, text: textContent.slice(0, 12000) });
+      } else {
+        results.push({ label: rawUrl, text: `The link has content type ${contentType || "unknown"}; direct text extraction is unavailable.` });
+      }
+    } catch {
+      results.push({ label: rawUrl, text: "The link could not be opened." });
+    }
+  }
+  return results;
+}
 
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
@@ -50,7 +131,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { mode, image, messages: requestMessages } = parsed.data;
+  const { mode, image, images, audio, messages: requestMessages } = parsed.data;
   if (mode === "uncensored" && !user.isPremium) {
     return NextResponse.json(
       { error: "Le mode NexDeskAI Uncensored est réservé aux comptes Premium." },
@@ -73,6 +154,12 @@ export async function POST(request: NextRequest) {
 
   const messages = requestMessages.slice(-12);
   while (messages[0]?.role === "assistant") messages.shift();
+  const latestUserMessage = [...messages].reverse().find((message) => message.role === "user");
+  const linkedResources = latestUserMessage ? await readPublicLinks(latestUserMessage.content) : [];
+  const linkContext = linkedResources
+    .filter((resource) => resource.text)
+    .map((resource) => `[Linked resource: ${resource.label}]\n${resource.text}`)
+    .join("\n\n");
   const previousAssistantHasCode = messages
     .slice(0, -1)
     .some((message) => message.role === "assistant" && message.content.includes("```"));
@@ -92,9 +179,29 @@ export async function POST(request: NextRequest) {
       contents: messages.map((message, index) => ({
         role: message.role === "assistant" ? "model" : "user",
         parts: [
-          { text: message.content },
-          ...(image && index === messages.length - 1
-            ? [{ inlineData: { mimeType: image.mimeType, data: image.data } }]
+          {
+            text: index === messages.length - 1
+              ? `${message.content}${linkContext ? `\n\n[Content loaded from links]\n${linkContext}` : ""}`
+              : message.content,
+          },
+          ...(index === messages.length - 1
+            ? [
+                ...(image ? [{ inlineData: { mimeType: image.mimeType, data: image.data } }] : []),
+                ...(images ?? []).map((item) => ({
+                  inlineData: { mimeType: item.mimeType, data: item.data },
+                })),
+                ...(audio ?? []).map((item) => ({
+                  inlineData: { mimeType: item.mimeType, data: item.data },
+                })),
+                ...linkedResources
+                  .filter((resource) => resource.image)
+                  .map((resource) => ({
+                    inlineData: {
+                      mimeType: resource.image!.mimeType,
+                      data: resource.image!.data,
+                    },
+                  })),
+              ]
             : []),
         ],
       })),
