@@ -135,10 +135,9 @@ export default function ImageGeneratorPage() {
             <button
               type="button"
               aria-pressed={mode === "uncensored"}
-              onClick={() => {
-                setMode("uncensored");
-                setError(null);
-              }}
+              aria-disabled={!canUseUncensored}
+              disabled={!canUseUncensored}
+              onClick={() => setMode("uncensored")}
               className={`rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                 mode === "uncensored"
                   ? "border-amber-400/40 bg-amber-400/10"

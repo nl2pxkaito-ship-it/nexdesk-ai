@@ -18,9 +18,9 @@ import {
   Check,
   Search,
   LockKeyhole,
+  ChevronDown,
   Download,
   ImagePlus,
-  Music,
   Menu,
   X,
 } from "lucide-react";
@@ -39,9 +39,6 @@ import { MAX_CHAT_USER_MESSAGE_CHARS } from "@/lib/chat-limits";
 import { createProjectZip, extractProjectFiles } from "@/lib/project-archive";
 
 const MAX_CHAT_IMAGE_BYTES = 3_000_000;
-const MAX_CHAT_IMAGE_COUNT = 6;
-const MAX_CHAT_AUDIO_BYTES = 10_000_000;
-const MAX_CHAT_AUDIO_COUNT = 3;
 type ChatImageMimeType = "image/jpeg" | "image/png" | "image/webp";
 const CHAT_IMAGE_TYPES: readonly ChatImageMimeType[] = [
   "image/jpeg",
@@ -59,42 +56,8 @@ type ChatImagePayload = {
   data: string;
 };
 
-type ChatAudioMimeType =
-  | "audio/mpeg"
-  | "audio/mp3"
-  | "audio/wav"
-  | "audio/wave"
-  | "audio/x-wav"
-  | "audio/mp4"
-  | "audio/aac"
-  | "audio/ogg";
-
-type SelectedChatAudio = {
-  file: File;
-  previewUrl: string;
-};
-
-type ChatAudioPayload = {
-  mimeType: ChatAudioMimeType;
-  data: string;
-  name: string;
-};
-
 function isChatImageMimeType(value: string): value is ChatImageMimeType {
   return CHAT_IMAGE_TYPES.some((type) => type === value);
-}
-
-function isChatAudioMimeType(value: string): value is ChatAudioMimeType {
-  return [
-    "audio/mpeg",
-    "audio/mp3",
-    "audio/wav",
-    "audio/wave",
-    "audio/x-wav",
-    "audio/mp4",
-    "audio/aac",
-    "audio/ogg",
-  ].includes(value);
 }
 
 function parseChatImageDataUrl(dataUrl: string): ChatImagePayload | null {
@@ -120,30 +83,6 @@ function readImageAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error("Image could not be read."));
     reader.readAsDataURL(file);
   });
-}
-
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("File could not be read."));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("File could not be read."));
-    reader.readAsDataURL(file);
-  });
-}
-
-function parseChatFileDataUrl(
-  dataUrl: string,
-): { mimeType: ChatImageMimeType | ChatAudioMimeType; data: string } | null {
-  const match = /^data:([^;,]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
-  if (!match || match[2].length % 4 !== 0) return null;
-  const mimeType = match[1];
-  if (isChatImageMimeType(mimeType) || isChatAudioMimeType(mimeType)) {
-    return { mimeType, data: match[2] };
-  }
-  return null;
 }
 
 function getTextContent(node: ReactNode): string {
@@ -310,11 +249,11 @@ export default function ChatPage() {
   const [premiumStatusLoading, setPremiumStatusLoading] = useState(true);
   const [premiumStatusError, setPremiumStatusError] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const modelPickerRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const pendingSendRef = useRef(false);
-  const [selectedImages, setSelectedImages] = useState<SelectedChatImage[]>([]);
-  const [selectedAudios, setSelectedAudios] = useState<SelectedChatAudio[]>([]);
-  const audioInputRef = useRef<HTMLInputElement>(null);
+  const [selectedImage, setSelectedImage] = useState<SelectedChatImage | null>(null);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [chatHistoryOpen, setChatHistoryOpen] = useState(false);
   const activeChat = getActiveChat();
 
@@ -349,14 +288,11 @@ export default function ChatPage() {
   }, [activeChat?.messages]);
 
   useEffect(() => {
-    const previewUrls = [
-      ...selectedImages.map((item) => item.previewUrl),
-      ...selectedAudios.map((item) => item.previewUrl),
-    ];
+    const previewUrl = selectedImage?.previewUrl;
     return () => {
-      previewUrls.forEach((previewUrl) => URL.revokeObjectURL(previewUrl));
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
-  }, [selectedImages, selectedAudios]);
+  }, [selectedImage]);
 
   useEffect(() => {
     if (!useChatStore.persist.hasHydrated()) {
@@ -393,61 +329,38 @@ export default function ChatPage() {
     };
   }, []);
 
-  function handleImageSelection(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.currentTarget.files ?? []);
-    event.currentTarget.value = "";
-    if (files.length === 0) return;
-    const remaining = MAX_CHAT_IMAGE_COUNT - selectedImages.length;
-    if (remaining <= 0) {
-      setSendError(`You can attach up to ${MAX_CHAT_IMAGE_COUNT} images.`);
-      return;
-    }
-    const accepted: SelectedChatImage[] = [];
-    for (const file of files.slice(0, remaining)) {
-      if (!isChatImageMimeType(file.type)) {
-        setSendError(t("chatImageUnsupported"));
-        continue;
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (!modelPickerRef.current?.contains(event.target as Node)) {
+        setModelMenuOpen(false);
       }
-      if (file.size > MAX_CHAT_IMAGE_BYTES) {
-        setSendError(t("chatImageTooLarge"));
-        continue;
-      }
-      accepted.push({ file, previewUrl: URL.createObjectURL(file) });
     }
-    if (accepted.length > 0) setSelectedImages((current) => [...current, ...accepted]);
-    if (accepted.length > 0) setSendError(null);
-  }
 
-  function handleAudioSelection(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.currentTarget.files ?? []);
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  function handleImageSelection(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
-    if (files.length === 0) return;
-    const remaining = MAX_CHAT_AUDIO_COUNT - selectedAudios.length;
-    if (remaining <= 0) {
-      setSendError(`You can attach up to ${MAX_CHAT_AUDIO_COUNT} audio files.`);
+    if (!file) return;
+
+    if (!isChatImageMimeType(file.type)) {
+      setSendError(t("chatImageUnsupported"));
       return;
     }
-    const accepted: SelectedChatAudio[] = [];
-    for (const file of files.slice(0, remaining)) {
-      if (!isChatAudioMimeType(file.type)) {
-        setSendError("Choose an MP3, WAV, M4A, AAC, or OGG audio file.");
-        continue;
-      }
-      if (file.size > MAX_CHAT_AUDIO_BYTES) {
-        setSendError("The audio file must be 10 MB or smaller.");
-        continue;
-      }
-      accepted.push({ file, previewUrl: URL.createObjectURL(file) });
+    if (file.size > MAX_CHAT_IMAGE_BYTES) {
+      setSendError(t("chatImageTooLarge"));
+      return;
     }
-    if (accepted.length > 0) setSelectedAudios((current) => [...current, ...accepted]);
-    if (accepted.length > 0) setSendError(null);
+
+    setSelectedImage({ file, previewUrl: URL.createObjectURL(file) });
+    setSendError(null);
   }
 
   const handleSend = async () => {
-    const hasAttachments = selectedImages.length > 0 || selectedAudios.length > 0;
-    const prompt = input.trim() || (hasAttachments
-      ? (selectedAudios.length > 0 ? "Listen to the attached audio and explain it." : t("chatImageOnlyPrompt"))
-      : "");
+    const attachment = selectedImage;
+    const prompt = input.trim() || (attachment ? t("chatImageOnlyPrompt") : "");
     if (!prompt || isStreaming || pendingSendRef.current) return;
     if (prompt.length > MAX_CHAT_USER_MESSAGE_CHARS) {
       setSendError(t("chatPromptTooLong"));
@@ -457,38 +370,27 @@ export default function ChatPage() {
     pendingSendRef.current = true;
     let imageDataUrl: string | undefined;
     let image: ChatImagePayload | undefined;
-    const images: ChatImagePayload[] = [];
-    const audio: ChatAudioPayload[] = [];
-    try {
-      for (const attachment of selectedImages) {
-        const dataUrl = await readImageAsDataUrl(attachment.file);
-        const parsed = parseChatImageDataUrl(dataUrl);
-        if (!parsed) throw new Error("Invalid image data.");
-        images.push(parsed);
+    if (attachment) {
+      if (!isChatImageMimeType(attachment.file.type)) {
+        setSendError(t("chatImageUnsupported"));
+        pendingSendRef.current = false;
+        return;
       }
-      for (const attachment of selectedAudios) {
-        const dataUrl = await readFileAsDataUrl(attachment.file);
-        const parsed = parseChatFileDataUrl(dataUrl);
-        if (!parsed || !isChatAudioMimeType(parsed.mimeType)) throw new Error("Invalid audio data.");
-        audio.push({ mimeType: parsed.mimeType, data: parsed.data, name: attachment.file.name });
+      try {
+        imageDataUrl = await readImageAsDataUrl(attachment.file);
+        image = parseChatImageDataUrl(imageDataUrl) ?? undefined;
+        if (!image) throw new Error("Invalid image data.");
+      } catch {
+        setSendError(t("chatImageReadError"));
+        pendingSendRef.current = false;
+        return;
       }
-      if (images.length === 0) {
-        const previousImage = [...(activeChat?.messages ?? [])]
-          .reverse()
-          .find((message) => message.role === "user" && message.imageDataUrl)
-          ?.imageDataUrl;
-        const previous = previousImage ? parseChatImageDataUrl(previousImage) : null;
-        if (previous) {
-          image = previous;
-        }
-      } else {
-        imageDataUrl = await readImageAsDataUrl(selectedImages[0].file);
-        image = images[0];
-      }
-    } catch {
-      setSendError(t("chatImageReadError"));
-      pendingSendRef.current = false;
-      return;
+    } else {
+      const previousImage = [...(activeChat?.messages ?? [])]
+        .reverse()
+        .find((message) => message.role === "user" && message.imageDataUrl)
+        ?.imageDataUrl;
+      image = previousImage ? parseChatImageDataUrl(previousImage) ?? undefined : undefined;
     }
 
     const previousMessages = activeChat?.messages ?? [];
@@ -508,8 +410,7 @@ export default function ChatPage() {
     };
     addMessage(chatId, userMsg);
     setInput("");
-    setSelectedImages([]);
-    setSelectedAudios([]);
+    setSelectedImage(null);
     setIsStreaming(true);
 
     const assistantMsg: Message = { id: Math.random().toString(36).substring(2), role: "assistant", content: "", createdAt: new Date().toISOString() };
@@ -523,8 +424,6 @@ export default function ChatPage() {
           mode,
           messages,
           ...(image ? { image } : {}),
-          ...(images.length > 0 ? { images } : {}),
-          ...(audio.length > 0 ? { audio } : {}),
         }),
       });
       const data = (await response.json()) as { reply?: unknown; error?: unknown };
@@ -831,73 +730,103 @@ export default function ChatPage() {
         )}
 
         <div className="border-t border-white/10 p-4">
-          <div className="mb-3">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/45">
-              {t("chooseAiMode")}
-            </p>
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("chooseAiMode")}>
-              <button
-                type="button"
-                aria-pressed={mode === "safe"}
-                onClick={() => {
-                  setMode("safe");
-                  setSendError(null);
-                }}
-                className={`min-w-0 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${
-                  mode === "safe"
-                    ? "border-blue-400/40 bg-blue-400/10 text-white"
-                    : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
-                }`}
+          <div ref={modelPickerRef} className="relative mb-3">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={modelMenuOpen}
+              onClick={() => setModelMenuOpen((open) => !open)}
+              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/85 transition-colors hover:bg-white/10"
+            >
+              {mode === "safe" ? t("safeMode") : t("uncensoredMode")}
+              <ChevronDown className="h-4 w-4 text-white/50" />
+            </button>
+
+            {modelMenuOpen && (
+              <div
+                role="menu"
+                aria-label={t("chooseAiMode")}
+                className="absolute bottom-full left-0 z-30 mb-2 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[#202020] p-2 shadow-2xl"
               >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate font-medium">{t("safeMode")}</span>
-                  {mode === "safe" && <Check className="h-4 w-4 shrink-0 text-blue-400" />}
-                </span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "uncensored"}
-                onClick={() => {
-                  setMode("uncensored");
-                  setSendError(null);
-                }}
-                className={`min-w-0 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${
-                  mode === "uncensored"
-                    ? "border-amber-400/40 bg-amber-400/10 text-white"
-                    : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
-                }`}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate font-medium">{t("uncensoredMode")}</span>
-                    {isPremium !== true ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/65">
-                        <LockKeyhole className="h-3 w-3" />
-                        {t("premium")}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] text-amber-200">
-                        {t("premium")}
-                      </span>
-                    )}
+                <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-white/45">
+                  {t("aiModels")}
+                </p>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={mode === "safe"}
+                  onClick={() => {
+                    setMode("safe");
+                    setModelMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-3 text-left hover:bg-white/5"
+                >
+                  <span>
+                    <span className="block font-medium text-white">{t("safeMode")}</span>
+                    <span className="mt-1 block text-xs text-white/55">
+                      {t("safeModeDescription")}
+                    </span>
                   </span>
-                  {mode === "uncensored" && <Check className="h-4 w-4 shrink-0 text-amber-300" />}
-                </span>
-              </button>
-            </div>
-            {mode === "uncensored" && (
-              <p className="mt-2 text-xs text-white/45">{t("uncensoredModeDescription")}</p>
-            )}
-            {premiumStatusLoading && (
-              <p className="mt-2 text-xs text-white/45">{t("checkingPremium")}</p>
-            )}
-            {premiumStatusError && (
-              <p role="alert" className="mt-2 text-xs text-red-300">{t("premiumCheckError")}</p>
-            )}
-            {isPremium === false && (
-              <Link href="/dashboard/premium" className="mt-2 inline-block text-sm text-blue-300 hover:text-blue-200">
-                {t("upgradePremium")}
-              </Link>
+                  {mode === "safe" && <Check className="h-4 w-4 shrink-0 text-blue-400" />}
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={mode === "uncensored"}
+                  aria-disabled={isPremium !== true}
+                  disabled={isPremium !== true}
+                  onClick={() => {
+                    setMode("uncensored");
+                    setModelMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-3 text-left hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-65"
+                >
+                  <span>
+                    <span className="flex items-center gap-2 font-medium text-white">
+                      {t("uncensoredMode")}
+                      {isPremium !== true ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/65">
+                          <LockKeyhole className="h-3 w-3" />
+                          {t("premium")}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] text-amber-200">
+                          {t("premium")}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-1 block text-xs text-white/55">
+                      {t("uncensoredModeDescription")}
+                    </span>
+                  </span>
+                  {mode === "uncensored" && (
+                    <Check className="h-4 w-4 shrink-0 text-blue-400" />
+                  )}
+                </button>
+
+                {premiumStatusLoading && (
+                  <p className="px-3 py-2 text-xs text-white/45">
+                    {t("checkingPremium")}
+                  </p>
+                )}
+                {premiumStatusError && (
+                  <p role="alert" className="px-3 py-2 text-xs text-red-300">
+                    {t("premiumCheckError")}
+                  </p>
+                )}
+                {isPremium === false && (
+                  <div className="mt-2 border-t border-white/10 px-3 pt-3">
+                    <Link
+                      href="/dashboard/premium"
+                      onClick={() => setModelMenuOpen(false)}
+                      className="text-sm text-blue-300 hover:text-blue-200"
+                    >
+                      {t("upgradePremium")}
+                    </Link>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
@@ -906,38 +835,25 @@ export default function ChatPage() {
               {sendError}
             </p>
           )}
-          {(selectedImages.length > 0 || selectedAudios.length > 0) && (
-            <div className="mb-3 flex flex-wrap gap-2">
-              {selectedImages.map((item, index) => (
-                <div key={item.previewUrl} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 p-2">
-                  <img src={item.previewUrl} alt="" className="h-12 w-12 rounded-lg object-cover" />
-                  <span className="max-w-28 truncate text-xs text-white/70">{item.file.name}</span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("chatRemoveImage")}
-                    onClick={() => setSelectedImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              {selectedAudios.map((item, index) => (
-                <div key={item.previewUrl} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 p-2">
-                  <Music className="h-5 w-5 text-blue-300" />
-                  <span className="max-w-28 truncate text-xs text-white/70">{item.file.name}</span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Remove audio"
-                    onClick={() => setSelectedAudios((current) => current.filter((_, itemIndex) => itemIndex !== index))}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
+          {selectedImage && (
+            <div className="mb-3 flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 p-2">
+              <img
+                src={selectedImage.previewUrl}
+                alt=""
+                className="h-14 w-14 rounded-lg object-cover"
+              />
+              <span className="min-w-0 flex-1 truncate text-sm text-white/70">
+                {selectedImage.file.name}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("chatRemoveImage")}
+                onClick={() => setSelectedImage(null)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
             </div>
           )}
           <div className="flex gap-2">
@@ -945,17 +861,8 @@ export default function ChatPage() {
               ref={imageInputRef}
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              multiple
               className="hidden"
               onChange={handleImageSelection}
-            />
-            <input
-              ref={audioInputRef}
-              type="file"
-              accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/mp4,audio/aac,audio/ogg,.mp3,.wav,.m4a,.aac,.ogg"
-              multiple
-              className="hidden"
-              onChange={handleAudioSelection}
             />
             <Button
               type="button"
@@ -967,17 +874,6 @@ export default function ChatPage() {
               onClick={() => imageInputRef.current?.click()}
             >
               <ImagePlus className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="shrink-0"
-              aria-label="Attach audio"
-              title="Attach audio"
-              disabled={isStreaming}
-              onClick={() => audioInputRef.current?.click()}
-            >
-              <Music className="h-4 w-4" />
             </Button>
             <Input
               value={input}
@@ -993,7 +889,7 @@ export default function ChatPage() {
             <Button
               onClick={handleSend}
               className="shrink-0"
-              disabled={(!input.trim() && selectedImages.length === 0 && selectedAudios.length === 0) || isStreaming}
+              disabled={(!input.trim() && !selectedImage) || isStreaming}
               aria-label={t("sendMessage")}
             >
               <Send className="w-4 h-4" />
